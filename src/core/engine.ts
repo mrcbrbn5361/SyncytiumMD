@@ -2506,9 +2506,12 @@ fi
     if (options?.open !== false) {
       // execFile keeps the program and its arguments separate and never
       // involves a shell, so the URL can not be interpreted as a command.
+      // Windows deliberately avoids `cmd /c start`: cmd is a shell, and code
+      // scanning rightly keeps flagging tainted data passed through it.
+      // FileProtocolHandler opens the URL with the default browser directly.
       const opener =
         process.platform === 'win32'
-          ? { command: 'cmd.exe', args: ['/c', 'start', '', url] }
+          ? { command: 'rundll32.exe', args: ['url.dll,FileProtocolHandler', url] }
           : process.platform === 'darwin'
             ? { command: 'open', args: [url] }
             : { command: 'xdg-open', args: [url] };
