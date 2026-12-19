@@ -83,7 +83,26 @@ export function compileDecisions(context: CanonicalContext, limit = 8): string {
 
 /** Strips a banner from generated content so user sections can be diffed. */
 export function stripGeneratedSections(content: string): string {
-  return content.replace(/^<!--[\s\S]*?SYNCYTIUM-MD[\s\S]*?-->\n?/m, '');
+  // Same result as /^<!--[\s\S]*?SYNCYTIUM-MD[\s\S]*?-->\n?/m, but linear.
+  // The lazy quantifiers backtrack polynomially on hostile file content
+  // (ReDoS), and only the first line-start opener can ever match: if the
+  // marker or the closing `-->` is missing after it, it is missing after
+  // every later opener too.
+  const opener = firstAtLineStart(content, '<!--');
+  if (opener === -1) return content;
+  const markerAt = content.indexOf('SYNCYTIUM-MD', opener + 4);
+  if (markerAt === -1) return content;
+  const close = content.indexOf('-->', markerAt + 'SYNCYTIUM-MD'.length);
+  if (close === -1) return content;
+  const end = content[close + 3] === '\n' ? close + 4 : close + 3;
+  return content.slice(0, opener) + content.slice(end);
+}
+
+/** First occurrence of `needle` at a line start, like `^` under the `m` flag. */
+function firstAtLineStart(content: string, needle: string): number {
+  let at = content.indexOf(needle);
+  while (at > 0 && content[at - 1] !== '\n') at = content.indexOf(needle, at + 1);
+  return at;
 }
 
 /** Marker line that separates generated output from user-authored content. */
@@ -146,18 +165,70 @@ export function stripPreservedSection(content: string): string {
  * re-injects them on disk after every `sync`. Without special handling
  * `sync` strips them and `diff --check` / `doctor` can never stay green.
  */
-export const EXTERNAL_PLUGIN_BLOCK_PATTERN =
-  /<!--\s*vi3ecode:plugin:.*?begin\s*-->[\s\S]*?<!--\s*vi3ecode:plugin:.*?end\s*-->/g;
+const EXTERNAL_PLUGIN_MARKER = 'vi3ecode:plugin:';
+
+interface ExternalPluginBlock {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/** True when a comment body is a plugin `begin` / `end` marker. */
+function isPluginMarker(commentBody: string, kind: 'begin' | 'end'): boolean {
+  const trimmed = commentBody.trim();
+  return trimmed.startsWith(EXTERNAL_PLUGIN_MARKER) && trimmed.endsWith(kind);
+}
+
+/**
+ * Locates plugin blocks with one left-to-right pass over the comments.
+ *
+ * The previous implementation used a lazy regex
+ * (`<!--\s*vi3ecode:plugin:.*?begin\s*-->[\s\S]*?<!--...end\s*-->`), whose
+ * nested quantifiers backtrack polynomially on uncontrolled file content.
+ * This scan is linear in the input length.
+ */
+function findExternalPluginBlocks(content: string): ExternalPluginBlock[] {
+  const blocks: ExternalPluginBlock[] = [];
+  let pendingBegin: number | null = null;
+  let cursor = 0;
+
+  while (cursor < content.length) {
+    const open = content.indexOf('<!--', cursor);
+    if (open === -1) break;
+    const close = content.indexOf('-->', open + 4);
+    if (close === -1) break;
+
+    const body = content.slice(open + 4, close);
+    if (isPluginMarker(body, 'begin')) {
+      // The first begin wins, mirroring the lazy regex.
+      if (pendingBegin === null) pendingBegin = open;
+    } else if (pendingBegin !== null && isPluginMarker(body, 'end')) {
+      blocks.push({ start: pendingBegin, end: close + 3, text: content.slice(pendingBegin, close + 3) });
+      pendingBegin = null;
+    }
+    cursor = close + 3;
+  }
+
+  return blocks;
+}
 
 export function extractExternalPluginBlocks(content: string): string[] {
-  if (!content.includes('vi3ecode:plugin:')) return [];
-  const matches = content.match(EXTERNAL_PLUGIN_BLOCK_PATTERN);
-  return matches ? [...matches].map(b => b.trim()) : [];
+  if (!content.includes(EXTERNAL_PLUGIN_MARKER)) return [];
+  return findExternalPluginBlocks(content).map(block => block.text.trim());
 }
 
 export function stripExternalPluginBlocks(content: string): string {
-  if (!content.includes('vi3ecode:plugin:')) return content;
-  return content.replace(EXTERNAL_PLUGIN_BLOCK_PATTERN, '');
+  if (!content.includes(EXTERNAL_PLUGIN_MARKER)) return content;
+  const blocks = findExternalPluginBlocks(content);
+  if (blocks.length === 0) return content;
+
+  let stripped = '';
+  let cursor = 0;
+  for (const block of blocks) {
+    stripped += content.slice(cursor, block.start);
+    cursor = block.end;
+  }
+  return stripped + content.slice(cursor);
 }
 
 /**

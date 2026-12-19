@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import http from 'node:http';
 import os from 'node:os';
-import { exec } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import chokidar from 'chokidar';
 import pc from 'picocolors';
 import matter from 'gray-matter';
@@ -56,10 +56,32 @@ const MAX_TOUCHED_FILES = 60;
 const LIST_ENTRY_LIMIT = 500;
 
 /** Files that must never be served by the local UI server, even in-root. */
-const SENSITIVE_FILE_PATTERN =
-  /(^|\/)(\.env(\..+)?|.*\.(pem|key|p12|pfx|keystore|jks|asc|gpg)|id_(rsa|dsa|ecdsa|ed25519)|credentials(\..+)?|\.npmrc|\.netrc|\.pypirc)$/i;
+const SENSITIVE_FILE_SUFFIXES = ['.pem', '.key', '.p12', '.pfx', '.keystore', '.jks', '.asc', '.gpg'];
+const SENSITIVE_FILE_NAMES = new Set(['id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', '.npmrc', '.netrc', '.pypirc']);
 
-const SENSITIVE_DIR_PATTERN = /(^|\/)\.git(\/|$)/i;
+/**
+ * Sensitive-file filter for the UI server.
+ *
+ * Plain string checks instead of a regex: the old pattern
+ * (`.*\.(pem|key|...)`, `\.env(\..+)?`, ...) was polynomial on hostile paths,
+ * which is a ReDoS vector because `path` comes straight from the query
+ * string. This version is linear in the path length.
+ */
+function isSensitiveFilePath(relPath: string): boolean {
+  const posix = toPosix(relPath).toLowerCase();
+  const base = posix.slice(posix.lastIndexOf('/') + 1);
+  if (posix.split('/').some(segment => segment === '.env' || segment.startsWith('.env.'))) {
+    return true;
+  }
+  if (SENSITIVE_FILE_SUFFIXES.some(suffix => posix.endsWith(suffix))) return true;
+  if (SENSITIVE_FILE_NAMES.has(base)) return true;
+  return base === 'credentials' || base.startsWith('credentials.');
+}
+
+/** `.git` internals must never be served or listed. */
+function isSensitiveDirPath(relPath: string): boolean {
+  return toPosix(relPath).toLowerCase().split('/').includes('.git');
+}
 
 /**
  * True when both paths name the same file on disk.
@@ -2298,7 +2320,7 @@ fi
           }
 
           const relPath = toPosix(path.relative(resolvedRoot, fullPath));
-          if (SENSITIVE_FILE_PATTERN.test(relPath) || SENSITIVE_DIR_PATTERN.test(relPath)) {
+          if (isSensitiveFilePath(relPath) || isSensitiveDirPath(relPath)) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: `Refusing to serve sensitive file: ${relPath}` }));
             return;
@@ -2351,7 +2373,7 @@ fi
           }
 
           const relPath = toPosix(path.relative(resolvedRoot, fullPath));
-          if (SENSITIVE_DIR_PATTERN.test(relPath)) {
+          if (isSensitiveDirPath(relPath)) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: `Refusing to list a protected directory: ${relPath}` }));
             return;
@@ -2373,7 +2395,7 @@ fi
             const dirents = await fs.readdir(fullPath, { withFileTypes: true });
             const entries = await Promise.all(
               dirents
-                .filter(entry => !SENSITIVE_FILE_PATTERN.test(toPosix(entry.name)))
+                .filter(entry => !isSensitiveFilePath(entry.name))
                 .slice(0, LIST_ENTRY_LIMIT)
                 .map(async entry => {
                   const childRel = toPosix(path.join(relPath, entry.name));
@@ -2482,13 +2504,15 @@ fi
     const url = `http://localhost:${port}`;
 
     if (options?.open !== false) {
-      const openCommand =
+      // execFile keeps the program and its arguments separate and never
+      // involves a shell, so the URL can not be interpreted as a command.
+      const opener =
         process.platform === 'win32'
-          ? `start "" "${url}"`
+          ? { command: 'cmd.exe', args: ['/c', 'start', '', url] }
           : process.platform === 'darwin'
-            ? `open "${url}"`
-            : `xdg-open "${url}"`;
-      exec(openCommand, () => undefined);
+            ? { command: 'open', args: [url] }
+            : { command: 'xdg-open', args: [url] };
+      execFile(opener.command, opener.args, () => undefined);
     }
 
     return {

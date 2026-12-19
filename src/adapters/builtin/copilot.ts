@@ -5,7 +5,8 @@ import {
   compileHandoffSummary,
   compileArchitecture,
   compileDecisions,
-  makeFile
+  makeFile,
+  ruleFileId
 } from '../base.js';
 
 export class GitHubCopilotAdapter implements AgentAdapter {
@@ -50,7 +51,7 @@ export class GitHubCopilotAdapter implements AgentAdapter {
       ].join('\n');
       files.push(
         makeFile(
-          `.github/instructions/${ruleFileIdSafe(rule.id)}.instructions.md`,
+          `.github/instructions/${ruleFileId(rule)}.instructions.md`,
           `${frontmatter}${formatBanner()}\n${rule.content}\n`,
           `Copilot path-specific instruction: ${rule.title}`,
           this.id
@@ -60,8 +61,4 @@ export class GitHubCopilotAdapter implements AgentAdapter {
 
     return files;
   }
-}
-
-function ruleFileIdSafe(id: string): string {
-  return id.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[.\-]+|[.\-]+$/g, '') || 'rule';
 }

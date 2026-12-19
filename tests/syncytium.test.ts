@@ -2294,7 +2294,9 @@ describe('SyncytiumMD — full test suite', () => {
         assert.equal(info?.name, 'syncytium-mcp');
         assert.equal(info?.title, 'SyncytiumMD');
         assert.ok(info?.description && info.description.length > 20);
-        assert.ok(info?.websiteUrl?.includes('github.com'));
+        const websiteUrl = info?.websiteUrl;
+        assert.ok(websiteUrl, 'server advertises a website URL');
+        assert.equal(new URL(websiteUrl).hostname, 'github.com');
         assert.ok(Array.isArray(info?.icons) && info.icons.length > 0);
       } finally {
         await client.close();
