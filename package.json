@@ -68,12 +68,12 @@
   "homepage": "https://github.com/mrcbrbn5361/SyncytiumMD#readme",
   "license": "MIT",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.6.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "chokidar": "^4.0.3",
     "commander": "^13.1.0",
     "gray-matter": "^4.0.3",
     "picocolors": "^1.1.1",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",

@@ -69,7 +69,9 @@ export const SyncytiumConfigSchema = z.object({
       /** Refuse to sync/handoff while another agent holds the lock. */
       enforceLock: z.boolean().default(false)
     })
-    .default({})
+    // `prefault` applies `{}` as *input* and lets the field defaults fill it;
+    // zod 4's `default` would demand a fully-specified output object instead.
+    .prefault({})
 });
 export type SyncytiumConfig = z.infer<typeof SyncytiumConfigSchema>;
 
