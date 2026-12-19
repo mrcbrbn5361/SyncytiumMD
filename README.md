@@ -20,11 +20,23 @@ infrastructure around it.*
 
 ---
 
+![Two agents collide; the lease refuses the second one](./docs/assets/collision.gif)
+
+*The actual failure mode this exists for: Cursor holds the workspace, Claude
+Code asks for it and gets a **`🚫` with exit 1** instead of silently editing the
+same files. It then reads who holds the lease, waits for the baton, and takes
+over with the real "done / next" state.*
+
+<details>
+<summary>And the full feature tour (init → sync → handoff → drift gate)</summary>
+
 ![SyncytiumMD in action](./docs/assets/demo.gif)
 
 *One `init` scaffolds `.syncytium/`, `sync` generates 25 bridge files across
 every tool, `handoff` passes the baton, and `diff --check` fails CI the moment a
 generated file drifts from the source of truth.*
+
+</details>
 
 ---
 
@@ -113,7 +125,7 @@ Requires **Node.js 20+**. No global install needed; `npx` works.
 |---|---|
 | **10 built-in adapters** | Cursor, Claude Code, GitHub Copilot, Cline/Roo, Antigravity, Windsurf, Trae, OpenCode, **AGENTS.md**, **GEMINI.md** |
 | **Stack-aware starters** | TypeScript, JavaScript, Python, Go, **Rust**, Java, Kotlin, PHP, Ruby, .NET, Swift, Elixir, generic |
-| **Multi-agent safety** | A lease-based workspace lock with heartbeat, a handoff baton, and a 100-entry audit trail |
+| **Multi-agent safety** | A lease-based workspace lock with heartbeat, a handoff baton, and a 100-entry audit trail. The lock blocks `handoff` outright and blocks `sync` when you set `enforceLock: true` (advisory warning by default — see [Enforcement](#how-much-does-the-lock-actually-enforce)) |
 | **Drift detection** | Real unified diffs, orphan detection, and a `--check` flag that actually exits non-zero |
 | **Live 3D graph** | WebGL knowledge cosmos, vault explorer, Markdown document reader — bound to `127.0.0.1` |
 | **MCP server** | 23 tools with zod-validated inputs, honest safety annotations, built-in rate limits, and recoverable deletions |
@@ -170,6 +182,25 @@ syncytium handoff --from "Cursor" --to "Claude" \
   -s ready_for_review -g "Ship v1" -d "…" -t "…"
 syncytium log -n 20                           # baton audit trail
 ```
+
+### How much does the lock actually enforce?
+
+Precisely, because "it coordinates agents" is not the same claim as "it stops
+them":
+
+| Command | Lease held by someone else |
+|---|---|
+| `lock acquire` | **Refused, exit 1** (`--force` overrides) |
+| `handoff` | **Refused, exit 1** — you release, then pass the baton |
+| `sync` | Warns by default; **refused, exit 1** with `"enforceLock": true` |
+| `watch` / the rest | Warns; the lease is advisory for them |
+
+`enforceLock` is **off by default on purpose**. A crashed agent must never
+freeze a workspace, so leases expire (default 30 min) and expired leases are
+stealable; hard-blocking every write by default trades one collision for a
+deadlock that needs a human. The lock coordinates agents that opt in — it is
+**not a sandbox** and does not prevent an agent that ignores it (or runs `--force`)
+from editing files. Git and your review process remain the real backstop.
 
 ### Guards
 
@@ -306,9 +337,15 @@ npm install
 npm run verify      # typecheck -> build -> test (Node 20+)
 ```
 
-Demo assets are reproducible: `node scripts/record-demo.mjs` re-records the real
-CLI session and the live 3D graph into `docs/assets/` (needs ffmpeg + a local
-Chromium; see the header comment in the script).
+Demo assets are reproducible and record the **real** CLI — nothing is mocked:
+
+- `npm run demo` — the feature tour (init → sync → handoff → drift gate) and the
+  live 3D graph
+- `npm run demo:collision` — the two-agent collision on the top of this README
+
+Both assert every step's exit code, so a regression in the lease or the drift
+gate fails the recording instead of quietly producing a nicer-looking GIF.
+Needs ffmpeg + a local Chromium; see the header comment in each script.
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) and
 [`.syncytium/architecture.md`](./.syncytium/architecture.md).

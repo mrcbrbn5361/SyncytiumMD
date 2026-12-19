@@ -1,5 +1,81 @@
 [
   {
+    "id": "HND-MWKUAOPZ",
+    "timestamp": "2026-11-17T15:20:55.458Z",
+    "fromAgent": "opencode",
+    "toAgent": "opencode",
+    "status": "ready_for_review",
+    "goal": "Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show HN; then launch",
+    "tasksDone": [
+      "Collision demo asset shipped (npm run demo:collision, docs/assets/collision.gif); README/README.tr hero leads with the two-agent refusal; enforceLock default-false documented per command + ADR-016; Glama claim corrected with verified facts; PR #14698 badge removed (be31edd) AND the clarification reply posted (#issuecomment-6952288330) asking the owner to pick a resolution"
+    ],
+    "nextTasks": [
+      "Start daily HN commenting today - target the 573-point Ask HN 'What's your current AI agentic setup?' (item?id=50366117) with a genuine no-links setup comment; eyeball docs/assets/collision.gif (528KB) then commit it together with the regenerated bridge files; after 7-10 days of warm-up and >=2-week-old account, post Show HN Tue-Thu 14:00-15:00 UTC"
+    ],
+    "activeFiles": [
+      "README.md",
+      "README.tr.md",
+      "scripts/record-collision-demo.mjs",
+      "docs/assets/collision.gif",
+      "docs/launch/awesome-lists.md",
+      ".syncytium/memory/decisions.md"
+    ],
+    "notes": "Verified 2026-11-17: Glama's 'rated B' is a maintainer-claimed MAINTENANCE grade; quality=not graded and Glama states 'This server cannot be deployed', so a local stdio server can never get a Glama quality score. Do not re-add the badge to #14698 and do not treat a Glama evaluation as a dependency. #14698 now awaits the owner's choice; nothing else to do there."
+  },
+  {
+    "id": "HND-MWKU4V7E",
+    "timestamp": "2026-11-17T15:16:23.924Z",
+    "fromAgent": "opencode",
+    "toAgent": "opencode",
+    "status": "ready_for_review",
+    "goal": "Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show HN; then launch",
+    "tasksDone": [
+      "Collision demo asset shipped (scripts/record-collision-demo.mjs, npm run demo:collision, docs/assets/collision.gif); README/README.tr hero now leads with the two-agent refusal and enforceLock default-false is documented per command; ADR-016; verify 132/132, lint clean, diff --check 0"
+    ],
+    "nextTasks": [
+      "Post the clarification reply on punkpeye #14698 asking the owner to choose a resolution (badge-free merge vs stdio exemption vs close) - draft is written, not posted; start daily HN commenting today; eyeball docs/assets/collision.gif (528KB) then commit it together with the regenerated bridge files"
+    ],
+    "activeFiles": [
+      "README.md",
+      "README.tr.md",
+      "scripts/record-collision-demo.mjs",
+      "docs/assets/collision.gif",
+      "docs/launch/awesome-lists.md",
+      ".syncytium/memory/decisions.md"
+    ],
+    "notes": "CORRECTION (verified 2026-11-17): the earlier note 'Glama submit done in September, evaluation simply took time' was WRONG. Glama's 'rated B' badge is a maintainer-claimed MAINTENANCE grade; Glama reports quality=not graded and states 'This server cannot be deployed', so a local stdio server will NEVER get a Glama quality score. The badge was removed from PR #14698 (fork commit be31edd). Do not re-add it and do not treat a Glama evaluation as a dependency. #14698 is now waiting on the owner to choose a resolution."
+  },
+  {
+    "id": "HND-MWKU2ZCS",
+    "timestamp": "2026-11-17T15:14:55.990Z",
+    "fromAgent": "opencode",
+    "toAgent": "opencode",
+    "status": "ready_for_review",
+    "goal": "Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show HN; then launch",
+    "tasksDone": [
+      "Glama claim corrected with verified facts and PR #14698 badge removed (fork commit be31edd): the badge's 'B' is a maintainer-claimed MAINTENANCE grade, Glama reports quality=not graded and states 'This server cannot be deployed', so a local stdio server can never get a Glama quality score; docs/launch/awesome-lists.md updated to stop treating a Glama evaluation as a dependency"
+    ],
+    "nextTasks": [
+      "Post the clarification reply on punkpeye #14698 asking the owner to choose a resolution (badge-free merge vs stdio exemption vs close) - draft is written, not posted; start daily HN commenting today; eyeball docs/assets/collision.gif (528KB) then commit it together with the regenerated bridge files"
+    ],
+    "activeFiles": []
+  },
+  {
+    "id": "HND-MWKSXBUI",
+    "timestamp": "2026-11-17T14:42:32.628Z",
+    "fromAgent": "opencode",
+    "toAgent": "opencode",
+    "status": "ready_for_review",
+    "goal": "Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show HN; then launch",
+    "tasksDone": [
+      "Collision demo asset shipped: scripts/record-collision-demo.mjs (npm run demo:collision) + docs/assets/collision.gif, README/README.tr hero now leads with the two-agent refusal and demo.gif moved into a details block; enforceLock default false documented per-command in both READMEs + ADR-016; show-hn-draft lock claims made precise; verify 132/132, lint clean, diff --check exit 0"
+    ],
+    "nextTasks": [
+      "Eyeball docs/assets/collision.gif (528KB, 11.6s) before committing - asset was not visually verified; start daily HN commenting today; commit regenerated bridge files together with the README change; Glama quality score still unverified by punkpeye on #14698"
+    ],
+    "activeFiles": []
+  },
+  {
     "id": "HND-MWI6T4TO",
     "timestamp": "2026-11-15T18:47:52.999Z",
     "fromAgent": "opencode",

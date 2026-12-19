@@ -11,23 +11,20 @@
 ### 🤝 Live Handoff Status
 - **Active Agent:** `opencode` (Next: `Human`)
 - **Status:** `READY_FOR_REVIEW`
-- **Current Goal:** Phase 1: wait for awesome-list merges (punkpeye #14698 fully unblocked: has-glama/has-emoji/valid-name), complete remaining manual submissions (mcpservers.org/Smithery/mcp.so/cursor.directory), then launch (Show HN Tue-Thu 14:00-15:00 UTC)
+- **Current Goal:** Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show HN; then launch
 - **Pending Tasks:**
-  - [ ] If #14698 not merged within 3-4 days post-unblock, one polite ping to @punkpeye; same cadence for bradAGI #660 and yzfly #1069 (opened 2026-11-15)
-  - [ ] Manual web submissions pending: mcpservers.org (wong2), Smithery, mcp.so, cursor.directory
-  - [ ] Launch window after merges: docs/show-hn-draft.md Tue-Thu 14:00-15:00 UTC
-  - [ ] Rotate any credential pasted into chat earlier
+  - [ ] Start daily HN commenting today - target the 573-point Ask HN 'What's your current AI agentic setup?' (item?id=50366117) with a genuine no-links setup comment; eyeball docs/assets/collision.gif (528KB) then commit it together with the regenerated bridge files; after 7-10 days of warm-up and >=2-week-old account, post Show HN Tue-Thu 14:00-15:00 UTC
 - **Recently Touched:**
-  - `server.json`
-  - `src/mcp/safety.ts`
   - `.github/workflows/release.yml`
   - `.github/dependabot.yml`
   - `scripts/build-discovery.mjs`
   - `.github/workflows/discoverability.yml`
   - `docs/launch/awesome-lists.md`
   - `docs/release-notes/v0.3.2.md`
-- **Notes:** Glama submit was already done by human in September; evaluation simply took time to complete.
-- **Last Updated:** 2026-11-15T18:47:52.999Z
+  - `scripts/record-collision-demo.mjs`
+  - `docs/assets/collision.gif`
+- **Notes:** Verified 2026-11-17: Glama's 'rated B' is a maintainer-claimed MAINTENANCE grade; quality=not graded and Glama states 'This server cannot be deployed', so a local stdio server can never get a Glama quality score. Do not re-add the badge to #14698 and do not treat a Glama evaluation as a dependency. #14698 now awaits the owner's choice; nothing else to do there.
+- **Last Updated:** 2026-11-17T15:20:55.458Z
 
 
 ---
@@ -305,7 +302,7 @@ test asserts they match, and `--bump` updates both together.
 - **[ADR-003] Lease-Based Multi-Agent Collision Prevention Lock:** Introduce syncytium lock with time-expiring leases (e.g. 30-45 minutes) stored in .syncytium/memory/lock.json. _(accepted, 2026-09-19)_
 - **[ADR-004] Automated Release Pipeline with NPM CDN Replication Polling:** Implement scripts/release.mjs (npm run release) which verifies tests, publishes, polls npm view with exponential backoff until live, and then installs globally. _(accepted, 2026-09-19)_
 - **[ADR-005] High-Performance 3D Knowledge Galaxy with Physics Sleep & Geometry Pooling:** Implement Three.js unit sphere geometry and material caching/pooling, simulation alpha decay with auto-sleeping (0% idle CPU load), LOD lazy text sprite generation, floating hover tooltips, and compact view mode (--compact, --no-files, --no-tags). _(accepted, 2026-09-19)_
-- _…and 10 more in `.syncytium/memory/decisions.md`_
+- _…and 11 more in `.syncytium/memory/decisions.md`_
 
 ## Working Agreement
 1. Read `.syncytium/HANDOFF.md` before starting work; it holds the live goal and pending tasks.

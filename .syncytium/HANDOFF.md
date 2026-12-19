@@ -3,15 +3,9 @@ activeAgent: opencode
 nextAgent: Human
 status: ready_for_review
 goal: >-
-  Phase 1: wait for awesome-list merges (punkpeye #14698 fully unblocked:
-  has-glama/has-emoji/valid-name), complete remaining manual submissions
-  (mcpservers.org/Smithery/mcp.so/cursor.directory), then launch (Show HN
-  Tue-Thu 14:00-15:00 UTC)
+  Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show
+  HN; then launch
 completedWork:
-  - 'Repository paths, adapters and UI security hardening reviewed'
-  - annotations
-  - rate limits
-  - dryRun/confirm
   - trash+restore
   - docs
   - v0.3.0
@@ -107,15 +101,39 @@ completedWork:
     Glama evaluation now live (rated B); punkpeye #14698 label flipped
     missing-glama to has-glama, score badge + TS emoji added, all listing
     requirements satisfied
+  - >-
+    Collision demo asset shipped: scripts/record-collision-demo.mjs (npm run
+    demo:collision) + docs/assets/collision.gif, README/README.tr hero now leads
+    with the two-agent refusal and demo.gif moved into a details block;
+    enforceLock default false documented per-command in both READMEs + ADR-016;
+    show-hn-draft lock claims made precise; verify 132/132, lint clean, diff
+    --check exit 0
+  - >-
+    Glama claim corrected with verified facts and PR #14698 badge removed (fork
+    commit be31edd): the badge's 'B' is a maintainer-claimed MAINTENANCE grade,
+    Glama reports quality=not graded and states 'This server cannot be
+    deployed', so a local stdio server can never get a Glama quality score;
+    docs/launch/awesome-lists.md updated to stop treating a Glama evaluation as
+    a dependency
+  - >-
+    Collision demo asset shipped (scripts/record-collision-demo.mjs, npm run
+    demo:collision, docs/assets/collision.gif); README/README.tr hero now leads
+    with the two-agent refusal and enforceLock default-false is documented per
+    command; ADR-016; verify 132/132, lint clean, diff --check 0
+  - >-
+    Collision demo asset shipped (npm run demo:collision,
+    docs/assets/collision.gif); README/README.tr hero leads with the two-agent
+    refusal; enforceLock default-false documented per command + ADR-016; Glama
+    claim corrected with verified facts; PR #14698 badge removed (be31edd) AND
+    the clarification reply posted (#issuecomment-6952288330) asking the owner
+    to pick a resolution
 pendingTasks:
   - >-
-    If #14698 not merged within 3-4 days post-unblock, one polite ping to
-    @punkpeye; same cadence for bradAGI #660 and yzfly #1069 (opened 2026-11-15)
-  - >-
-    Manual web submissions pending: mcpservers.org (wong2), Smithery, mcp.so,
-    cursor.directory
-  - 'Launch window after merges: docs/show-hn-draft.md Tue-Thu 14:00-15:00 UTC'
-  - Rotate any credential pasted into chat earlier
+    Start daily HN commenting today - target the 573-point Ask HN 'What's your
+    current AI agentic setup?' (item?id=50366117) with a genuine no-links setup
+    comment; eyeball docs/assets/collision.gif (528KB) then commit it together
+    with the regenerated bridge files; after 7-10 days of warm-up and
+    >=2-week-old account, post Show HN Tue-Thu 14:00-15:00 UTC
 touchedFiles:
   - package.json
   - src/core/types.ts
@@ -146,26 +164,27 @@ touchedFiles:
   - .github/workflows/discoverability.yml
   - docs/launch/awesome-lists.md
   - docs/release-notes/v0.3.2.md
+  - scripts/record-collision-demo.mjs
+  - docs/assets/collision.gif
 contextNotes: >-
-  Glama submit was already done by human in September; evaluation simply took
-  time to complete.
-lastUpdated: '2026-11-15T18:47:52.999Z'
+  Verified 2026-11-17: Glama's 'rated B' is a maintainer-claimed MAINTENANCE
+  grade; quality=not graded and Glama states 'This server cannot be deployed',
+  so a local stdio server can never get a Glama quality score. Do not re-add the
+  badge to #14698 and do not treat a Glama evaluation as a dependency. #14698
+  now awaits the owner's choice; nothing else to do there.
+lastUpdated: '2026-11-17T15:20:55.458Z'
 ---
 # 🤝 Syncytium Handoff & Live State
 
 > **Active Agent:** `opencode`
 > **Next Recommended Agent:** `Human`
 > **Status:** `READY_FOR_REVIEW`
-> **Last Updated:** `2026-11-15T18:47:52.999Z`
+> **Last Updated:** `2026-11-17T15:20:55.458Z`
 
 ## 🎯 Current Goal
-Phase 1: wait for awesome-list merges (punkpeye #14698 fully unblocked: has-glama/has-emoji/valid-name), complete remaining manual submissions (mcpservers.org/Smithery/mcp.so/cursor.directory), then launch (Show HN Tue-Thu 14:00-15:00 UTC)
+Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show HN; then launch
 
 ## ✅ Completed in Recent Turns
-- Repository paths, adapters and UI security hardening reviewed
-- annotations
-- rate limits
-- dryRun/confirm
 - trash+restore
 - docs
 - v0.3.0
@@ -202,12 +221,13 @@ Phase 1: wait for awesome-list merges (punkpeye #14698 fully unblocked: has-glam
 - npm trusted-publisher now has --allow-publish (granted via website); fix-trusted-publisher.yml removed as dead surface
 - v0.3.2 shipped end-to-end via CI OIDC publish (npm latest=0.3.2, provenance, MCP Discovery green, global install verified, lockfile gate re-green)
 - Glama evaluation now live (rated B); punkpeye #14698 label flipped missing-glama to has-glama, score badge + TS emoji added, all listing requirements satisfied
+- Collision demo asset shipped: scripts/record-collision-demo.mjs (npm run demo:collision) + docs/assets/collision.gif, README/README.tr hero now leads with the two-agent refusal and demo.gif moved into a details block; enforceLock default false documented per-command in both READMEs + ADR-016; show-hn-draft lock claims made precise; verify 132/132, lint clean, diff --check exit 0
+- Glama claim corrected with verified facts and PR #14698 badge removed (fork commit be31edd): the badge's 'B' is a maintainer-claimed MAINTENANCE grade, Glama reports quality=not graded and states 'This server cannot be deployed', so a local stdio server can never get a Glama quality score; docs/launch/awesome-lists.md updated to stop treating a Glama evaluation as a dependency
+- Collision demo asset shipped (scripts/record-collision-demo.mjs, npm run demo:collision, docs/assets/collision.gif); README/README.tr hero now leads with the two-agent refusal and enforceLock default-false is documented per command; ADR-016; verify 132/132, lint clean, diff --check 0
+- Collision demo asset shipped (npm run demo:collision, docs/assets/collision.gif); README/README.tr hero leads with the two-agent refusal; enforceLock default-false documented per command + ADR-016; Glama claim corrected with verified facts; PR #14698 badge removed (be31edd) AND the clarification reply posted (#issuecomment-6952288330) asking the owner to pick a resolution
 
 ## 📋 Pending Tasks (Next Agent Action Items)
-- [ ] If #14698 not merged within 3-4 days post-unblock, one polite ping to @punkpeye; same cadence for bradAGI #660 and yzfly #1069 (opened 2026-11-15)
-- [ ] Manual web submissions pending: mcpservers.org (wong2), Smithery, mcp.so, cursor.directory
-- [ ] Launch window after merges: docs/show-hn-draft.md Tue-Thu 14:00-15:00 UTC
-- [ ] Rotate any credential pasted into chat earlier
+- [ ] Start daily HN commenting today - target the 573-point Ask HN 'What's your current AI agentic setup?' (item?id=50366117) with a genuine no-links setup comment; eyeball docs/assets/collision.gif (528KB) then commit it together with the regenerated bridge files; after 7-10 days of warm-up and >=2-week-old account, post Show HN Tue-Thu 14:00-15:00 UTC
 
 ## 📂 Recently Touched Files
 - `package.json`
@@ -239,6 +259,8 @@ Phase 1: wait for awesome-list merges (punkpeye #14698 fully unblocked: has-glam
 - `.github/workflows/discoverability.yml`
 - `docs/launch/awesome-lists.md`
 - `docs/release-notes/v0.3.2.md`
+- `scripts/record-collision-demo.mjs`
+- `docs/assets/collision.gif`
 
 ## 🧠 Context & Handoff Notes for Next Agent
-Glama submit was already done by human in September; evaluation simply took time to complete.
+Verified 2026-11-17: Glama's 'rated B' is a maintainer-claimed MAINTENANCE grade; quality=not graded and Glama states 'This server cannot be deployed', so a local stdio server can never get a Glama quality score. Do not re-add the badge to #14698 and do not treat a Glama evaluation as a dependency. #14698 now awaits the owner's choice; nothing else to do there.

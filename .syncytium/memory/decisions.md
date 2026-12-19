@@ -278,6 +278,27 @@ decisions:
       No stored secret, no third-party posting, and each release publishes
       verifiable metadata. Publishing only happens for a release or an explicit
       manual run, and the registry is in preview.
+  - id: ADR-016
+    title: >-
+      Keep the workspace lease advisory by default and document its enforcement
+      precisely
+    status: accepted
+    date: '2026-11-17'
+    context: >-
+      enforceLock defaults to false, so sync only warns when another agent holds
+      the lease. README and the launch draft implied the lease prevented
+      editing, which a Hacker News reader would disprove in minutes.
+    decision: >-
+      Keep enforceLock: false as the default. Lock acquire and handoff stay hard
+      refusals (exit 1); sync becomes a hard refusal only with enforceLock:
+      true. Replace the implied claim with an explicit per-command enforcement
+      table in both READMEs and an honest limitations line in the Show HN draft.
+    consequences: >-
+      No breaking change for existing users. A crashed agent can never freeze a
+      workspace because leases expire and expired leases are stealable. The cost
+      is that out-of-the-box coordination is advisory: an agent that ignores the
+      lease can still edit files, so git and review remain the backstop and the
+      README must never overstate it.
 ---
 # Architectural Decision Records (ADR)
 
@@ -503,6 +524,21 @@ Add server.json plus deterministic llms.txt and llms-full.txt, and publish both 
 
 **Consequences:**
 No stored secret, no third-party posting, and each release publishes verifiable metadata. Publishing only happens for a release or an explicit manual run, and the registry is in preview.
+
+---
+
+### [ADR-016] Keep the workspace lease advisory by default and document its enforcement precisely
+- **Status:** accepted
+- **Date:** 2026-11-17
+
+**Context:**
+enforceLock defaults to false, so sync only warns when another agent holds the lease. README and the launch draft implied the lease prevented editing, which a Hacker News reader would disprove in minutes.
+
+**Decision:**
+Keep enforceLock: false as the default. Lock acquire and handoff stay hard refusals (exit 1); sync becomes a hard refusal only with enforceLock: true. Replace the implied claim with an explicit per-command enforcement table in both READMEs and an honest limitations line in the Show HN draft.
+
+**Consequences:**
+No breaking change for existing users. A crashed agent can never freeze a workspace because leases expire and expired leases are stealable. The cost is that out-of-the-box coordination is advisory: an agent that ignores the lease can still edit files, so git and review remain the backstop and the README must never overstate it.
 
 ---
 

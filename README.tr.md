@@ -20,11 +20,23 @@ altyapısıdır.*
 
 ---
 
+![İki ajan çarpışıyor; kiralama ikinci reddediyor](./docs/assets/collision.gif)
+
+*Bu aracın var olduğu gerçek arıza durumu: Cursor çalışma alanını tutuyor, Claude
+Code istiyor ve aynı dosyaları sessizce düzenlemek yerine **`🚫` + exit 1**
+alıyor. Sonra kirayı kimin tuttuğunu okuyor, sopayı bekliyor ve gerçek
+"yapıldı / sıradaki" durumuyla devralıyor.*
+
+<details>
+<summary>Tam özellik turunu gör (init → sync → handoff → sapma kapısı)</summary>
+
 ![SyncytiumMD uygulamada](./docs/assets/demo.gif)
 
 *Tek `init` ile `.syncytium/` oluşur, `sync` her araç için 25 köprü dosyası
 üretir, `handoff` sopayı devreder ve `diff --check` üretilen bir dosya kaynaktan
 ayrıştığı anda CI'ı düşürür.*
+
+</details>
 
 ---
 
@@ -112,7 +124,7 @@ npx syncytium graph         # 3D bilgi grafiğini tarayıcıda aç
 |---|---|
 | **10 hazır adaptör** | Cursor, Claude Code, GitHub Copilot, Cline/Roo, Antigravity, Windsurf, Trae, OpenCode, **AGENTS.md**, **GEMINI.md** |
 | **Stack farkındalıklı şablonlar** | TypeScript, JavaScript, Python, Go, **Rust**, Java, Kotlin, PHP, Ruby, .NET, Swift, Elixir, genel |
-| **Çoklu ajan güvenliği** | Kalp atışı olan kiralama tabanlı çalışma alanı kilidi, handoff sopası, 100 kayıtlık denetim izi |
+| **Çoklu ajan güvenliği** | Kalp atışı olan kiralama tabanlı çalışma alanı kilidi, handoff sopası, 100 kayıtlık denetim izi. Kilit `handoff`'u doğrudan engeller; `enforceLock: true` ayarladığında `sync`'i de engeller (varsayılanında uyarı verir — bkz. [Zorlama kapsamı](#kilit-gerçekte-ne-kadar-zorluyor)) |
 | **Sapma tespiti** | Gerçek unified diff'ler, sahipsiz dosya tespiti ve CI'da gerçekten hata kodu döndüren `--check` |
 | **Canlı 3D grafik** | WebGL bilgi kozmosu, vault gezgini, Markdown belge okuyucu — `127.0.0.1`'e bağlı |
 | **MCP sunucusu** | zod doğrulamalı girdi, dürüst güvenlik etiketleri, yerleşik hız sınırları ve geri alınabilir silmeler ile 23 araç |
@@ -169,6 +181,26 @@ syncytium handoff --from "Cursor" --to "Claude" \
   -s ready_for_review -g "v1'i çıkar" -d "…" -t "…"
 syncytium log -n 20                           # sopa denetim izi
 ```
+
+### Kilit gerçekte ne kadar zorluyor?
+
+Net söylemek lazım, çünkü "ajanları koordine eder" ile "ajanları durdurur" aynı
+iddia değil:
+
+| Komut | Kirayı başka bir ajan tutarken |
+|---|---|
+| `lock acquire` | **Reddedilir, exit 1** (`--force` aşar) |
+| `handoff` | **Reddedilir, exit 1** — önce bırakır, sonra sopayı devredersin |
+| `sync` | Varsayılanında uyarır; `"enforceLock": true` ile **reddedilir, exit 1** |
+| `watch` / diğerleri | Uyarır; kiralama onlar için tavsiye niteliğinde |
+
+`enforceLock` **bilerek varsayılanında kapalı**. Çöken bir ajan çalışma alanını
+donduramamalı; bu yüzden kiralar dolar (varsayılan 30 dk) ve süresi dolan kiralı
+alınabilir. Varsayılanında her yazmayı sert kilitlemek, bir çarpışma karşılığında
+insan gerektiren bir kilitlenmeyle takas edilir. Kilit, ona uymayı seçen ajanları
+koordine eder — bir **kum havuzu değildir** ve onu yok sayan (veya `--force`
+kullanan) bir ajanın dosya düzenlemesini engellemez. Gerçek güvence hâlâ git ve
+kod inceleme sürecindir.
 
 ### Koruma katmanı
 
@@ -301,8 +333,18 @@ const graph = await engine.getKnowledgeGraph({ category: 'ide' });
 
 ```bash
 npm install
-npm run verify      # typecheck -> build -> 114 test
+npm run verify      # typecheck -> build -> test (Node 20+)
 ```
+
+Demo görselleri yeniden üretilebilir ve **gerçek** CLI'ı kaydeder — hiçbir çıktı
+sahte değildir:
+
+- `npm run demo` — özellik turu (init → sync → handoff → sapma kapısı) ve canlı 3D grafik
+- `npm run demo:collision` — bu README'nin başındaki iki ajan çarpışması
+
+İkisi de her adımın exit kodunu doğrular; yani kirada ya da sapma kapısında bir
+gerileme olursa kayıt, daha güzel görünen bir GIF üretmek yerine patlar.
+ffmpeg + yerel Chromium gerekir; her betiğin başındaki yoruma bak.
 
 Bkz: [CONTRIBUTING.md](./CONTRIBUTING.md) ve
 [`.syncytium/architecture.md`](./.syncytium/architecture.md).

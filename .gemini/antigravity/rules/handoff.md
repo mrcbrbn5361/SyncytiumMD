@@ -10,21 +10,18 @@
 ### 🤝 Live Handoff Status
 - **Active Agent:** `opencode` (Next: `Human`)
 - **Status:** `READY_FOR_REVIEW`
-- **Current Goal:** Phase 1: wait for awesome-list merges (punkpeye #14698 fully unblocked: has-glama/has-emoji/valid-name), complete remaining manual submissions (mcpservers.org/Smithery/mcp.so/cursor.directory), then launch (Show HN Tue-Thu 14:00-15:00 UTC)
+- **Current Goal:** Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show HN; then launch
 - **Pending Tasks:**
-  - [ ] If #14698 not merged within 3-4 days post-unblock, one polite ping to @punkpeye; same cadence for bradAGI #660 and yzfly #1069 (opened 2026-11-15)
-  - [ ] Manual web submissions pending: mcpservers.org (wong2), Smithery, mcp.so, cursor.directory
-  - [ ] Launch window after merges: docs/show-hn-draft.md Tue-Thu 14:00-15:00 UTC
-  - [ ] Rotate any credential pasted into chat earlier
+  - [ ] Start daily HN commenting today - target the 573-point Ask HN 'What's your current AI agentic setup?' (item?id=50366117) with a genuine no-links setup comment; eyeball docs/assets/collision.gif (528KB) then commit it together with the regenerated bridge files; after 7-10 days of warm-up and >=2-week-old account, post Show HN Tue-Thu 14:00-15:00 UTC
 - **Recently Touched:**
-  - `server.json`
-  - `src/mcp/safety.ts`
   - `.github/workflows/release.yml`
   - `.github/dependabot.yml`
   - `scripts/build-discovery.mjs`
   - `.github/workflows/discoverability.yml`
   - `docs/launch/awesome-lists.md`
   - `docs/release-notes/v0.3.2.md`
-- **Notes:** Glama submit was already done by human in September; evaluation simply took time to complete.
-- **Last Updated:** 2026-11-15T18:47:52.999Z
+  - `scripts/record-collision-demo.mjs`
+  - `docs/assets/collision.gif`
+- **Notes:** Verified 2026-11-17: Glama's 'rated B' is a maintainer-claimed MAINTENANCE grade; quality=not graded and Glama states 'This server cannot be deployed', so a local stdio server can never get a Glama quality score. Do not re-add the badge to #14698 and do not treat a Glama evaluation as a dependency. #14698 now awaits the owner's choice; nothing else to do there.
+- **Last Updated:** 2026-11-17T15:20:55.458Z
 
