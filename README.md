@@ -32,9 +32,9 @@ over with the real "done / next" state.*
 
 ![SyncytiumMD in action](./docs/assets/demo.gif)
 
-*One `init` scaffolds `.syncytium/`, `sync` generates 25 bridge files across
-every tool, `handoff` passes the baton, and `diff --check` fails CI the moment a
-generated file drifts from the source of truth.*
+*One `init` scaffolds `.syncytium/`, `sync` generates every tool's bridge files,
+`handoff` passes the baton, and `diff --check` fails CI the moment a generated
+file drifts from the source of truth.*
 
 </details>
 
@@ -70,6 +70,91 @@ Every generated file carries a banner saying where it came from, and
 `syncytium diff --check` fails your CI if any of them drift. `syncytium clean`
 removes only banner-tagged files — your hand-written rules are never touched.
 
+## What it actually does
+
+Five capabilities in one CLI. Adopt them one at a time; each one works alone.
+
+### 1. One canonical context, transpiled into every tool
+
+`.syncytium/` is the only place you edit:
+
+| File | What lives there |
+|---|---|
+| `rules/*.md` | Your standards — code style, security, testing, architecture… with frontmatter (`id`, `title`, `globs`, `alwaysApply`, `tags`) |
+| `memory/decisions.md` | ADRs: why the project is the way it is |
+| `HANDOFF.md` | The live baton: who is working, what is done, what is next |
+| `architecture.md` | The system map every tool gets to see |
+| `syncytium.config.json` | Enabled adapters and options |
+
+`syncytium sync` writes each enabled tool's native files (26 of them in this
+repository: `.mdc` rules for Cursor, YAML for Cline/Roo, `.instructions.md` for
+Copilot, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.windsurfrules`, …). Because
+`.syncytium/` is plain Markdown in git, a rule change is reviewable like any
+other diff, and every agent reads the same text.
+
+- **Start from your stack:** `init` seeds rules and an architecture map for
+  TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, PHP, Ruby, .NET, Swift,
+  Elixir or a generic project.
+- **Already have configs?** `syncytium import` reverse-migrates existing
+  `CLAUDE.md`, `.cursorrules`, `GEMINI.md`, … into `.syncytium/`.
+- **Need to exclude a tool?** `.syncytiumignore` supports full gitignore syntax
+  (`**`, `?`, directory patterns, `!` negation) for both `sync` and `diff`.
+- **Unsupported tool?** Declare it in `syncytium.config.json` as a custom adapter
+  — no code required (see [Custom adapters](#custom-adapters)).
+
+### 2. Multi-agent coordination: the baton and the lease
+
+Two mechanisms answer "who is working right now, and where did they leave it":
+
+- **Handoff baton** — `syncytium handoff` records the goal, completed work,
+  pending tasks, touched files and notes, propagates the state into every bridge
+  file, and appends to a 100-entry audit trail (`syncytium log`). The next agent
+  starts from real state instead of guessing.
+- **Workspace lease** — `syncytium lock acquire --agent "Cursor"` takes a
+  time-limited lease (30 min default, renewable with `heartbeat`, stealable once
+  expired). `lock status` shows who holds it, on which host/PID, and when it
+  expires. Expired leases never freeze a workspace.
+
+How strongly each command enforces it is documented precisely in
+[How much does the lock actually enforce?](#how-much-does-the-lock-actually-enforce)
+— `lock acquire` and `handoff` refuse with exit 1, `sync` warns by default and
+refuses with `enforceLock: true`. The lease coordinates agents that opt in; it
+is not a sandbox.
+
+### 3. A drift gate that can actually fail
+
+Generated copies drift the moment someone hand-edits one of them.
+`syncytium diff` shows real unified patches per file, and `diff --check` exits 1
+on any drift or orphan, which is what makes it usable in CI:
+
+```bash
+syncytium diff --check        # fail the build on drift
+syncytium hook install        # or block the commit locally
+```
+
+`syncytium doctor` runs 11 health checks (directory, config, adapters, rules,
+ADRs, handoff, bridge files, lock, git hook, CI gate, lint) and prints an
+actionable `fix:` hint for every problem. `lint` and `validate` check rule
+frontmatter, ADR schema and the config, and `--fix` heals what is mechanically
+fixable.
+
+### 4. An MCP server the agents can operate themselves
+
+Instead of the human running every command, the agent can: the MCP server
+exposes **23 tools** (`syncytium_get_context`, `syncytium_handoff`,
+`syncytium_sync`, `syncytium_diff`, `syncytium_lock_acquire`, …). Every input is
+zod-validated and closed, every tool declares honest MCP safety annotations, and
+the server enforces per-tool rate limits in-process. Destructive tools are
+dry-run by default and deletions are archived to a trash you can restore from.
+
+### 5. A 3D map of the whole context
+
+`syncytium graph` opens a local WebGL cosmos of your workspace: rules colored
+by category, adapters, generated files, handoff and ADR nodes. Click a node to
+read the underlying Markdown; directory targets become browsable nodes; adapters
+show `USED` or `EMPTY` from real disk state. It binds to `127.0.0.1`, rejects
+non-loopback `Host` headers, and refuses to serve in-root secrets.
+
 ## Why not just use AGENTS.md?
 
 You should use AGENTS.md — it is the right standard for *shared instructions*,
@@ -87,7 +172,7 @@ all exposed as MCP tools so the agents can operate them themselves.
 
 | Capability | AGENTS.md alone | SyncytiumMD |
 |---|---|---|
-| Shared instructions across tools | ✅ (one file, per-tool agents re-read it) | ✅ (25 files, every tool's native format) |
+| Shared instructions across tools | ✅ (one file, per-tool agents re-read it) | ✅ (every tool's native format, from one source) |
 | Agent handoff with audit trail | ❌ | ✅ |
 | Lease-based workspace lock | ❌ | ✅ |
 | CI drift gate (real unified diffs, exit 1) | ❌ | ✅ |
@@ -112,12 +197,27 @@ generated.
 ## Quick start
 
 ```bash
-npx syncytium init          # scaffold .syncytium/ (stack auto-detected)
-npx syncytium sync          # generate every bridge file
-npx syncytium graph         # open the 3D knowledge graph in your browser
+# `-p syncytium-md` makes npx run this package's `syncytium` binary
+npx -y -p syncytium-md syncytium init          # scaffold .syncytium/ (stack auto-detected)
+npx -y -p syncytium-md syncytium sync          # generate every bridge file
+npx -y -p syncytium-md syncytium graph         # open the 3D knowledge graph
+
+# or install once and drop the prefix
+npm install -g syncytium-md
+syncytium init && syncytium sync
 ```
 
-Requires **Node.js 20+**. No global install needed; `npx` works.
+Requires **Node.js 20+**.
+
+## Works with
+
+| Surface | Supported |
+|---|---|
+| **Built-in adapters (10)** | Cursor · Claude Code · GitHub Copilot · Cline / Roo Code · Antigravity (Gemini) · Windsurf · Trae · OpenCode · AGENTS.md (Codex and any AGENTS.md tool) · GEMINI.md |
+| **Any other tool** | A [custom adapter](#custom-adapters) in `syncytium.config.json` (no code) — e.g. Zed, Aider, Continue |
+| **MCP clients** | Any stdio MCP client: Claude Code, Cursor, VS Code Copilot, Cline, OpenCode, Windsurf… |
+| **Platforms** | Windows, macOS and Linux; CI verifies Ubuntu on Node 22 and 24 |
+| **As a library** | TypeScript / JavaScript (ESM): `import { SyncytiumEngine } from 'syncytium-md'` |
 
 ## What you get
 
@@ -330,6 +430,36 @@ const { hasDrift, summary } = await engine.diff();
 const graph = await engine.getKnowledgeGraph({ category: 'ide' });
 ```
 
+## FAQ
+
+**Does the lock stop another agent from editing my files?**
+No, and that is deliberate. It coordinates agents that opt in: `lock acquire`
+and `handoff` refuse while someone else holds the lease, `sync` can be made to
+refuse with `enforceLock: true`, and an agent that ignores the lease (or runs
+`--force`) is not physically blocked. The honest scope is in
+[How much does the lock actually enforce?](#how-much-does-the-lock-actually-enforce).
+
+**Does SyncytiumMD send my code anywhere?**
+No. There is no telemetry and no cloud service; the context lives in your
+repository and the UI server binds to `127.0.0.1`. Network access is only the
+one-time npm install (and the browser loading Three.js from a CDN for the 3D
+graph).
+
+**I already have `CLAUDE.md` / `.cursorrules`. Do I have to start over?**
+No. `syncytium import` reverse-migrates them into `.syncytium/`, then `sync`
+writes them back in every format.
+
+**Can I use it with a tool it does not support?**
+Yes. Add a custom adapter to `syncytium.config.json` (id, target file, optional
+header) and it is generated like the built-ins.
+
+**Is this just AGENTS.md with extra steps?**
+AGENTS.md is one of the outputs. The extra is the workflow around it: handoff
+baton, workspace lease, drift gate, MCP server and graph.
+
+**Does it work offline?**
+Yes, once installed.
+
 ## Development
 
 ```bash
@@ -349,6 +479,25 @@ Needs ffmpeg + a local Chromium; see the header comment in each script.
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) and
 [`.syncytium/architecture.md`](./.syncytium/architecture.md).
+
+## Story
+
+This project was born while working on a YouTube Music app, with zero budget.
+Switching between different AI tools on a single-author, low-resource setup made
+copying the same rules into each tool unsustainable. A friend's `memory.md` idea
+turned into a single shared memory layer: keep the rules once in `.syncytium/`
+and transpile them into each tool's own format.
+
+SyncytiumMD grew from that need: one source, a handoff baton and lock for
+multi-agent coordination, and `diff --check` to stop CI on drift.
+
+## ⭐ If this saves you one collision
+
+If SyncytiumMD saves you a silent conflict between two agents — or an hour of
+copy-pasting the same rules between tools — a star helps other developers find
+it. Ideas, bugs and adapter requests are welcome in
+[Issues](https://github.com/mrcbrbn5361/SyncytiumMD/issues) and
+[Discussions](https://github.com/mrcbrbn5361/SyncytiumMD/discussions).
 
 ## License
 

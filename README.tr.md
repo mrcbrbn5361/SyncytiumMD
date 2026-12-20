@@ -32,7 +32,7 @@ alıyor. Sonra kirayı kimin tuttuğunu okuyor, sopayı bekliyor ve gerçek
 
 ![SyncytiumMD uygulamada](./docs/assets/demo.gif)
 
-*Tek `init` ile `.syncytium/` oluşur, `sync` her araç için 25 köprü dosyası
+*Tek `init` ile `.syncytium/` oluşur, `sync` her aracın köprü dosyalarını
 üretir, `handoff` sopayı devreder ve `diff --check` üretilen bir dosya kaynaktan
 ayrıştığı anda CI'ı düşürür.*
 
@@ -71,6 +71,93 @@ CLAUDE.md   AGENTS.md   GEMINI.md   AGENT.md   CONVENTIONS.md
 `syncytium clean` yalnızca banner'lı dosyaları siler — kendi yazdığınız
 kurallara asla dokunmaz.
 
+## Gerçekte ne yapıyor
+
+Tek CLI'da beş yetenek. Hepsini bir anda değil, tek tek benimseyebilirsiniz.
+
+### 1. Tek kanonik bağlam, her araca transpile
+
+Düzenlediğiniz tek yer `.syncytium/`:
+
+| Dosya | İçinde ne var |
+|---|---|
+| `rules/*.md` | Standartlarınız: kod stili, güvenlik, test, mimari… frontmatter ile (`id`, `title`, `globs`, `alwaysApply`, `tags`) |
+| `memory/decisions.md` | ADR'ler: proje neden böyle |
+| `HANDOFF.md` | Canlı sopa: kim çalışıyor, ne bitti, sırada ne var |
+| `architecture.md` | Her aracın görebildiği sistem haritası |
+| `syncytium.config.json` | Etkin adaptörler ve seçenekler |
+
+`syncytium sync` her etkin aracın kendi biçimini üretir (bu depoda 26 dosya:
+Cursor için `.mdc`, Cline/Roo için YAML, Copilot için `.instructions.md`,
+`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.windsurfrules`…). `.syncytium/` git'te
+düz Markdown olduğu için bir kural değişikliğini normal bir diff gibi
+inceleyebilirsiniz ve her ajan aynı metni okur.
+
+- **Stack'inizden başlayın:** `init` TypeScript, JavaScript, Python, Go, Rust,
+  Java, Kotlin, PHP, Ruby, .NET, Swift, Elixir veya genel projeler için kural ve
+  mimari haritası tohumlar.
+- **Zaten yapılandırmanız var mı?** `syncytium import` mevcut `CLAUDE.md`,
+  `.cursorrules`, `GEMINI.md` vb. dosyalarını `.syncytium/` içine geri taşır.
+- **Bir aracı hariç tutmak mı istiyorsunuz?** `.syncytiumignore` hem `sync` hem
+  `diff` için tam gitignore söz dizimini destekler (`**`, `?`, dizin kalıpları,
+  `!` olumsuzlaması).
+- **Desteklenmeyen araç mı?** `syncytium.config.json` içinde özel adaptör olarak
+  tanımlayın — kod gerekmez (bkz. [Özel adaptörler](#özel-adaptörler)).
+
+### 2. Çoklu ajan koordinasyonu: sopa ve kira
+
+"Şu anda kim çalışıyor ve nerede bıraktı?" sorusunu iki mekanizma yanıtlar:
+
+- **Handoff sopası** — `syncytium handoff` hedefi, biten işi, bekleyen görevleri,
+  dokunulan dosyaları ve notları kaydeder; durumu her köprü dosyasına yayar ve
+  100 kayıtlık denetim izine ekler (`syncytium log`). Bir sonraki ajan tahmin
+  etmek yerine gerçek durumla başlar.
+- **Çalışma alanı kirası** — `syncytium lock acquire --agent "Cursor"` süreli bir
+  kira alır (varsayılan 30 dk, `heartbeat` ile uzatılır, süresi dolunca
+  devralınabilir). `lock status` kirayı kimin, hangi makine/PID'de tuttuğunu ve
+  ne zaman dolacağını gösterir. Süresi dolmuş kira çalışma alanını asla dondurmaz.
+
+Her komutun bunu ne kadar zorladığı [Kilit gerçekte ne kadar
+zorluyor?](#kilit-gerçekte-ne-kadar-zorluyor) bölümünde net olarak yazıyor:
+`lock acquire` ve `handoff` exit 1 ile reddeder, `sync` varsayılanında uyarır ve
+`enforceLock: true` ile reddeder. Kira, ona uymayı seçen ajanları koordine eder;
+bir kum havuzu değildir.
+
+### 3. Gerçekten düşebilen bir sapma kapısı
+
+Üretilen kopyalar, biri elle düzenlendiği anda ayrışır. `syncytium diff` dosya
+başına gerçek unified yamalar gösterir ve `diff --check` herhangi bir sapmada
+veya sahipsiz dosyada exit 1 döner — CI'da kullanılabilir olmasını sağlayan da bu:
+
+```bash
+syncytium diff --check        # sapmada build'i düşür
+syncytium hook install        # ya da commit'i yerelde engelle
+```
+
+`syncytium doctor` 11 sağlık kontrolü çalıştırır (dizin, yapılandırma,
+adaptörler, kurallar, ADR'ler, handoff, köprü dosyaları, kilit, git hook, CI
+kapısı, lint) ve her sorun için uygulanabilir bir `fix:` ipucu basar. `lint` ve
+`validate` kural frontmatter'ını, ADR şemasını ve yapılandırmayı denetler;
+`--fix` mekanik olarak onarılabileni onarır.
+
+### 4. Ajanların kendi işletebildiği MCP sunucusu
+
+Her komutu insan çalıştırmak zorunda değil: MCP sunucusu **23 araç** sunar
+(`syncytium_get_context`, `syncytium_handoff`, `syncytium_sync`,
+`syncytium_diff`, `syncytium_lock_acquire`, …). Her girdi zod ile doğrulanır ve
+kapatılır, her araç dürüst MCP güvenlik etiketleri bildirir ve sunucu araç
+başına hız sınırını kendi içinde uygular. Yıkıcı araçlar varsayılan olarak
+dry-run çalışır; silinenler geri yüklenebilen bir çöp kutusuna arşivlenir.
+
+### 5. Tüm bağlamın 3D haritası
+
+`syncytium graph` çalışma alanınızın yerel WebGL kozmosunu açar: kategoriye göre
+renkli kural düğümleri, adaptörler, üretilen dosyalar, handoff ve ADR düğümleri.
+Bir düğüme tıklayıp alttaki Markdown'u okuyun; dizin hedefleri gezilebilir
+düğümler olur; adaptörler diskteki gerçek duruma göre `USED` veya `EMPTY` görünür.
+Sunucu `127.0.0.1`'e bağlanır, döngü dışı `Host` başlıklarını reddeder ve kök
+içindeki sırları sunmayı reddeder.
+
 ## Neden sadece AGENTS.md kullanmıyoruz?
 
 AGENTS.md kullanmalısınız — *paylaşılan talimatlar* için doğru standarttır ve
@@ -88,7 +175,7 @@ git'te, hepsi ajanların kendisinin kullanabilmesi için MCP aracı olarak açı
 
 | Yetenek | Sadece AGENTS.md | SyncytiumMD |
 |---|---|---|
-| Araçlar arası paylaşılan talimatlar | ✅ (tek dosya) | ✅ (25 dosya, her aracın kendi biçimi) |
+| Araçlar arası paylaşılan talimatlar | ✅ (tek dosya) | ✅ (her aracın kendi biçimi, tek kaynaktan) |
 | Denetim izli ajan devri | ❌ | ✅ |
 | Kiralama tabanlı workspace kilidi | ❌ | ✅ |
 | CI sapma kapısı (gerçek unified diff, exit 1) | ❌ | ✅ |
@@ -111,12 +198,27 @@ kullanın — ve `syncytium import` onların ürettiklerini memnuniyetle devral�
 ## Hızlı başlangıç
 
 ```bash
-npx syncytium init          # .syncytium/ iskeletini oluştur (stack algılanır)
-npx syncytium sync          # tüm köprü dosyalarını üret
-npx syncytium graph         # 3D bilgi grafiğini tarayıcıda aç
+# `-p syncytium-md`, npx'in bu paketin `syncytium` ikili dosyasını çalıştırmasını sağlar
+npx -y -p syncytium-md syncytium init          # .syncytium/ iskeletini oluştur (stack algılanır)
+npx -y -p syncytium-md syncytium sync          # tüm köprü dosyalarını üret
+npx -y -p syncytium-md syncytium graph         # 3D bilgi grafiğini aç
+
+# veya bir kez kur, öneki bırak
+npm install -g syncytium-md
+syncytium init && syncytium sync
 ```
 
-**Node.js 20+** gerekir. Global kurulum gerekmez; `npx` yeterli.
+**Node.js 20+** gerekir.
+
+## Nelerle çalışır
+
+| Yüzey | Desteklenen |
+|---|---|
+| **Hazır adaptörler (10)** | Cursor · Claude Code · GitHub Copilot · Cline / Roo Code · Antigravity (Gemini) · Windsurf · Trae · OpenCode · AGENTS.md (Codex ve her AGENTS.md aracı) · GEMINI.md |
+| **Diğer her araç** | `syncytium.config.json` içinde [özel adaptör](#özel-adaptörler) (kod yok) — ör. Zed, Aider, Continue |
+| **MCP istemcileri** | Her stdio MCP istemcisi: Claude Code, Cursor, VS Code Copilot, Cline, OpenCode, Windsurf… |
+| **Platformlar** | Windows, macOS ve Linux; CI, Ubuntu üzerinde Node 22 ve 24 doğrular |
+| **Kütüphane olarak** | TypeScript / JavaScript (ESM): `import { SyncytiumEngine } from 'syncytium-md'` |
 
 ## Neler var
 
@@ -329,6 +431,36 @@ const { hasDrift, summary } = await engine.diff();
 const graph = await engine.getKnowledgeGraph({ category: 'ide' });
 ```
 
+## SSS
+
+**Kilit, başka bir ajanın dosyalarımı düzenlemesini engeller mi?**
+Hayır ve bu bilerek böyle. Ona uymayı seçen ajanları koordine eder: başkası
+kirayı tutarken `lock acquire` ve `handoff` reddeder, `sync` ise
+`enforceLock: true` ile reddedecek şekilde ayarlanabilir; kirayı yok sayan
+(veya `--force` kullanan) bir ajan fiziksel olarak engellenmez. Dürüst kapsam
+[Kilit gerçekte ne kadar zorluyor?](#kilit-gerçekte-ne-kadar-zorluyor)
+bölümünde.
+
+**SyncytiumMD kodumu bir yere gönderir mi?**
+Hayır. Telemetri yok, bulut servisi yok; bağlam deponuzda yaşar ve arayüz
+sunucusu `127.0.0.1`'e bağlanır. Ağ erişimi yalnızca tek seferlik npm kurulumu
+(ve 3D grafik için tarayıcının CDN'den Three.js yüklemesi).
+
+**Zaten `CLAUDE.md` / `.cursorrules` var. Sıfırdan mı başlayacağım?**
+Hayır. `syncytium import` bunları `.syncytium/` içine geri taşır, sonra `sync`
+hepsini yeniden her biçimde yazar.
+
+**Desteklemediği bir araçla kullanabilir miyim?**
+Evet. `syncytium.config.json`'a özel adaptör ekleyin (id, hedef dosya, isteğe
+bağlı başlık); hazır adaptörler gibi üretilir.
+
+**Bu sadece fazladan adımlı AGENTS.md mi?**
+AGENTS.md çıktılardan yalnızca biri. Fazlası onun etrafındaki iş akışı: handoff
+sopası, çalışma alanı kirası, sapma kapısı, MCP sunucusu ve grafik.
+
+**Çevrimdışı çalışır mı?**
+Evet, kurulduktan sonra.
+
 ## Geliştirme
 
 ```bash
@@ -360,6 +492,15 @@ her aracın kendi biçimine transpile et.
 
 SyncytiumMD bu ihtiyaçtan çıktı: tek kaynak, çoklu ajan koordinasyonu için
 handoff sopası ve kilit, sapmada CI'ı durduran `diff --check`.
+
+## ⭐ Bir çarpışmayı önlediyse
+
+SyncytiumMD iki ajan arasındaki sessiz bir çakışmayı — ya da aynı kuralları
+araçlar arasında kopyalayıp yapıştırdığınız bir saati — önlediyse, bir yıldız
+diğer geliştiricilerin onu bulmasına yardımcı olur. Fikir, hata ve adaptör
+istekleri [Issues](https://github.com/mrcbrbn5361/SyncytiumMD/issues) ve
+[Discussions](https://github.com/mrcbrbn5361/SyncytiumMD/discussions)
+üzerinden memnuniyetle karşılanır.
 
 ## Lisans
 
