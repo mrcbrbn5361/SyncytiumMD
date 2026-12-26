@@ -464,7 +464,7 @@ Yes, once installed.
 
 ```bash
 npm install
-npm run verify      # typecheck -> build -> test (Node 20+)
+npm run verify      # typecheck -> build -> test (Node 22.18+)
 ```
 
 Demo assets are reproducible and record the **real** CLI — nothing is mocked:

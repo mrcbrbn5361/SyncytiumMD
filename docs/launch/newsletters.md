@@ -17,7 +17,7 @@ program's current submission form on the day of submission (policies move).
 > (Cursor, Claude Code, Copilot, AGENTS.md…) and adds the missing coordination
 > layer: an agent handoff baton, a lease-based workspace lock, a CI drift gate,
 > and a 23-tool MCP server whose destructive calls are dry-run-first and
-> restorable. MIT, Node 20+, local-first.
+> restorable. MIT, Node 22.18+, local-first.
 
 ## Short pitch (≤140 chars)
 

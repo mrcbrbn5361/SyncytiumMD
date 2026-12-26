@@ -12,7 +12,7 @@
     "syncytium-mcp": "dist/mcp/index.js"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.18.0"
   },
   "files": [
     "dist",
@@ -80,7 +80,7 @@
     "@types/node": "^20.19.43",
     "ansi_up": "^6.0.6",
     "playwright-core": "^1.65.1",
-    "tsup": "^8.4.0",
+    "tsup": "^9.0.0",
     "typescript": "^5.8.2"
   }
 }

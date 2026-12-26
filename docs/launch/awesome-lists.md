@@ -22,7 +22,7 @@ today. One list per PR. Track everything in the table at the bottom.
 - [SyncytiumMD](https://github.com/mrcbrbn5361/SyncytiumMD) - One canonical
   `.syncytium/` context transpiled to 10+ AI-tool formats, with agent handoff
   baton, lease-based workspace lock, CI drift gate, and a 23-tool MCP server.
-  (MIT, Node 20+, `npx syncytium sync`)
+  (MIT, Node 22.18+, `npx syncytium sync`)
 ```
 
 ## Ready PR body (lists that take PRs)
