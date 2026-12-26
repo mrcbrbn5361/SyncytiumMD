@@ -465,7 +465,7 @@ Evet, kurulduktan sonra.
 
 ```bash
 npm install
-npm run verify      # typecheck -> build -> test (Node 20+)
+npm run verify      # typecheck -> build -> test (Node 22.18+)
 ```
 
 Demo görselleri yeniden üretilebilir ve **gerçek** CLI'ı kaydeder — hiçbir çıktı

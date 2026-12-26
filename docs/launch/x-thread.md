@@ -45,7 +45,7 @@ Because they compile rules; nothing coordinates the AGENTS.
 Baton + lease + canonical-config MCP server, in one CLI — that's the gap.
 If you only need compilation, use them honestly. import will eat their output.
 
-9/ MIT, Node 20+, no accounts, no telemetry.
+9/ MIT, Node 22.18+, no accounts, no telemetry.
 npx syncytium init && npx syncytium sync && npx syncytium graph
 2 minutes, one real project.
 
