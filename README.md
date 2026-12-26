@@ -467,7 +467,9 @@ npm install
 npm run verify      # typecheck -> build -> test (Node 20+)
 ```
 
-Demo assets are reproducible and record the **real** CLI — nothing is mocked:
+**Colors.** Terminal output uses `picocolors` and honors the standard [`NO_COLOR`](https://no-color.org/) and `FORCE_COLOR` environment variables: set `NO_COLOR=1` in CI or scripts to strip all ANSI color sequences, or `FORCE_COLOR=1` (with `NO_COLOR` unset) to force colored output when piping.
+
+Demo assets are reproducible and record the **real** CLI - nothing is mocked:
 
 - `npm run demo` — the feature tour (init → sync → handoff → drift gate) and the
   live 3D graph
