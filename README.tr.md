@@ -468,6 +468,8 @@ npm install
 npm run verify      # typecheck -> build -> test (Node 20+)
 ```
 
+**Renkler.** Terminal çıktısı `picocolors` kullanır ve standart [`NO_COLOR`](https://no-color.org/) ile `FORCE_COLOR` ortam değişkenlerini dikkate alır: CI veya betiklerde ANSI renk dizilerini kapatmak için `NO_COLOR=1` ayarlayın; pipe üzerinden çalışırken renkli çıktıyı zorlamak için (`NO_COLOR` ayarlı değilken) `FORCE_COLOR=1` kullanın.
+
 Demo görselleri yeniden üretilebilir ve **gerçek** CLI'ı kaydeder — hiçbir çıktı
 sahte değildir:
 
