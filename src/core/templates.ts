@@ -176,7 +176,7 @@ jobs:
 
       # --check makes drift a non-zero exit code, so this gate can actually fail.
       - name: Verify zero context drift
-        run: syncytium diff --check
+        run: syncytium diff --check --format=github
 
   self-test:
     name: Build, Typecheck & Test

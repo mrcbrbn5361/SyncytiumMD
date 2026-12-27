@@ -2037,6 +2037,7 @@ export function renderGraphHtml(
       const fileCount = graphData.nodes.filter(n => n.type === 'file').length;
       document.getElementById('vault-file-count').textContent =
         fileCount + ' files · ' + graphData.nodes.length + ' nodes';
+      applyVaultFilter();
     }
 
 
@@ -2079,9 +2080,9 @@ export function renderGraphHtml(
       }
     });
 
-    // Filter tree via search (also collapses folders left with no visible match)
-    document.getElementById('vault-search').addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
+    function applyVaultFilter() {
+      const input = document.getElementById('vault-search');
+      const q = ((input && input.value) || '').trim().toLowerCase();
       document.querySelectorAll('.tree-folder-content').forEach(content => {
         let visible = 0;
         content.querySelectorAll('.tree-file-item').forEach(item => {
@@ -2093,6 +2094,13 @@ export function renderGraphHtml(
         if (q && visible === 0) content.parentElement.classList.remove('open');
         if (q && visible > 0) content.parentElement.classList.add('open');
       });
+    }
+
+    // Filter tree via search (debounced; state survives node clicks and rebuilds)
+    let vaultFilterTimer = null;
+    document.getElementById('vault-search').addEventListener('input', () => {
+      clearTimeout(vaultFilterTimer);
+      vaultFilterTimer = setTimeout(applyVaultFilter, 120);
     });
 
     // Perspective Filter Switcher

@@ -16,6 +16,7 @@ import {
   ClineAdapter,
   AgentsAdapter,
   GeminiAdapter,
+  KiroAdapter,
   GenericAdapter,
   createSyncytiumMcpServer,
   VERSION,
@@ -1041,6 +1042,40 @@ describe('SyncytiumMD — full test suite', () => {
       }
     });
 
+    test('handoff dryRun previews state without writing files or history', async () => {
+      const dir = await tmpdir('syncytium-handoff-dry-');
+      try {
+        const e = new SyncytiumEngine(dir);
+        await e.init('Dry', 'generic');
+        await e.sync();
+        const beforeHandoff = await fs.readFile(path.join(dir, '.syncytium', 'HANDOFF.md'), 'utf-8');
+        const beforeClaude = await fs.readFile(path.join(dir, 'CLAUDE.md'), 'utf-8');
+        const beforeHistory = await e.getHandoffHistory(10);
+
+        const preview = await e.handoff({
+          activeAgent: 'PreviewAgent',
+          nextAgent: 'NextAgent',
+          goal: 'Preview goal',
+          pending: ['task a'],
+          notes: 'preview only',
+          dryRun: true
+        });
+
+        assert.equal(preview.activeAgent, 'PreviewAgent');
+        assert.equal(preview.goal, 'Preview goal');
+        assert.deepEqual(preview.pendingTasks, ['task a']);
+
+        const afterHandoff = await fs.readFile(path.join(dir, '.syncytium', 'HANDOFF.md'), 'utf-8');
+        const afterClaude = await fs.readFile(path.join(dir, 'CLAUDE.md'), 'utf-8');
+        const afterHistory = await e.getHandoffHistory(10);
+        assert.equal(afterHandoff, beforeHandoff);
+        assert.equal(afterClaude, beforeClaude);
+        assert.deepEqual(afterHistory, beforeHistory);
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
     test('lock acquire --force is actually honoured (regression)', async () => {
       const dir = await tmpdir('syncytium-lockforce-');
       try {
@@ -1320,6 +1355,44 @@ describe('SyncytiumMD — full test suite', () => {
         assert.equal(report.checks.find(c => c.id === 'drift')?.status, 'ok');
         assert.equal(report.checks.find(c => c.id === 'config')?.status, 'ok');
         assert.equal(report.stats.rulesCount >= 3, true);
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('doctor warns when bridge files are older than .syncytium source (mtime hint, advisory)', async () => {
+      const dir = await tmpdir('syncytium-doctor-mtime-');
+      try {
+        const e = new SyncytiumEngine(dir);
+        await e.init('M', 'generic');
+        await e.sync();
+
+        const oldTime = new Date('2000-01-01T00:00:00Z');
+        const newTime = new Date('2030-01-01T00:00:00Z');
+        await fs.utimes(path.join(dir, 'CLAUDE.md'), oldTime, oldTime);
+        // Make a canonical source clearly newer than the bridge file.
+        await fs.utimes(path.join(dir, '.syncytium', 'HANDOFF.md'), newTime, newTime);
+
+        const report = await e.doctor();
+        const stale = report.checks.find(c => c.id === 'stale-bridges');
+        assert.ok(stale, 'stale-bridges check should exist');
+        assert.equal(stale.status, 'warn');
+        assert.match(stale.message, /advisory/i);
+        assert.equal(stale.fix, 'syncytium sync');
+
+        // Fresh/equal mtimes must not produce a false warning.
+        // Fresh/equal mtimes must not produce a false warning.
+        await fs.utimes(path.join(dir, 'CLAUDE.md'), newTime, newTime);
+        // Bring the source back so no source is newer than the bridges.
+        const ruleFiles = await fs.readdir(path.join(dir, '.syncytium', 'rules'));
+        for (const f of ruleFiles) await fs.utimes(path.join(dir, '.syncytium', 'rules', f), oldTime, oldTime);
+        await fs.utimes(path.join(dir, '.syncytium', 'HANDOFF.md'), oldTime, oldTime);
+        await fs.utimes(path.join(dir, '.syncytium', 'architecture.md'), oldTime, oldTime);
+        await fs.utimes(path.join(dir, '.syncytium', 'syncytium.config.json'), oldTime, oldTime);
+        await fs.utimes(path.join(dir, '.syncytium', 'memory', 'decisions.md'), oldTime, oldTime);
+        const report2 = await e.doctor();
+        const stale2 = report2.checks.find(c => c.id === 'stale-bridges');
+        assert.equal(stale2?.status, 'ok');
       } finally {
         await fs.rm(dir, { recursive: true, force: true });
       }
@@ -1973,14 +2046,14 @@ describe('SyncytiumMD — full test suite', () => {
       }
     });
 
-    test('all ten built-in adapters are registered with sane metadata', async () => {
+    test('all built-in adapters are registered with sane metadata', async () => {
       const dir = await tmpdir('syncytium-reg-');
       try {
         const e = new SyncytiumEngine(dir);
         const ids = e.registry.list().map(a => a.id).sort();
         assert.deepEqual(ids, [
           'agents', 'antigravity', 'claude', 'cline', 'copilot',
-          'cursor', 'gemini', 'opencode', 'trae', 'windsurf'
+          'cursor', 'gemini', 'kiro', 'opencode', 'trae', 'windsurf'
         ]);
         for (const a of e.registry.list()) {
           assert.ok(a.name.length > 0);
@@ -2081,6 +2154,31 @@ describe('SyncytiumMD — full test suite', () => {
         const files = await new CursorAdapter().generate(context);
         const mdc = files.find(f => f.relativePath.endsWith('testing-standards.mdc'))!;
         assert.ok(/^globs: .*,.*$/m.test(mdc.content), 'globs should be comma separated, got:\n' + mdc.content);
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('Kiro adapter emits steering files with banner and handoff', async () => {
+      const dir = await tmpdir('syncytium-kiro-');
+      try {
+        const e = new SyncytiumEngine(dir);
+        await e.init('A', 'generic');
+        const context = await e.storage.loadCanonicalContext();
+        const files = await new KiroAdapter().generate(context);
+
+        const paths = files.map(f => f.relativePath).sort();
+        assert.ok(paths.includes('.kiro/steering/code-style.md'));
+        assert.ok(paths.includes('.kiro/steering/handoff.md'));
+        assert.ok(paths.includes('.kiro/steering/architecture.md'));
+
+        for (const file of files) {
+          assert.ok(file.content.includes('AUTO-GENERATED BY SYNCYTIUM'), file.relativePath + ' missing banner');
+          assert.equal(file.adapterId, 'kiro');
+        }
+
+        const handoff = files.find(f => f.relativePath.endsWith('handoff.md'))!;
+        assert.ok(handoff.content.includes('Syncytium Active Handoff State'));
       } finally {
         await fs.rm(dir, { recursive: true, force: true });
       }
@@ -2231,7 +2329,7 @@ describe('SyncytiumMD — full test suite', () => {
       await client.connect(clientTransport);
       try {
         const { tools } = await client.listTools();
-        assert.equal(tools.length, 23, 'the advertised surface is 23 tools');
+        assert.equal(tools.length, 24, 'the advertised surface is 24 tools');
 
         for (const tool of tools) {
           const schema = tool.inputSchema as any;
@@ -2398,9 +2496,67 @@ describe('SyncytiumMD — full test suite', () => {
         await fs.rm(dir, { recursive: true, force: true });
       }
     });
-  });
 
-  // ======================================================================
+    test('handoff --dry-run prints state but does not write files (regression)', async () => {
+      const dir = await tmpdir('syncytium-cli-dry-');
+      try {
+        await runCli(['init', 'DryRun', '--template', 'generic'], dir);
+        await runCli(['sync'], dir);
+        const before = await fs.readFile(path.join(dir, '.syncytium', 'HANDOFF.md'), 'utf-8');
+        const beforeHistory = await fs.readFile(path.join(dir, '.syncytium', 'memory', 'handoff-history.json'), 'utf-8').catch(() => '');
+
+        const res = await runCli(['handoff', '--from', 'Tester', '--goal', 'Preview only', '--dry-run', '--json'], dir);
+        assert.equal(res.code, 0, res.stdout);
+        const payload = JSON.parse(res.stdout);
+        assert.equal(payload.ok, true);
+        assert.equal(payload.dryRun, true);
+        assert.equal(payload.handoff.goal, 'Preview only');
+
+        const after = await fs.readFile(path.join(dir, '.syncytium', 'HANDOFF.md'), 'utf-8');
+        const afterHistory = await fs.readFile(path.join(dir, '.syncytium', 'memory', 'handoff-history.json'), 'utf-8').catch(() => '');
+        assert.equal(after, before);
+        assert.equal(afterHistory, beforeHistory);
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('diff --format=github emits annotations and exits 1 on drift (regression)', async () => {
+      const dir = await tmpdir('syncytium-cli-ghfmt-');
+      try {
+        await runCli(['init', 'Fmt', '--template', 'generic'], dir);
+        await runCli(['sync'], dir);
+                await fs.writeFile(path.join(dir, 'CLAUDE.md'), '# drifted\n', 'utf-8');
+
+        const res = await runCli(['diff', '--check', '--format=github'], dir);
+        assert.equal(res.code, 1, res.stdout);
+        assert.match(res.stdout, /::error file=CLAUDE\.md,title=Context drift::/);
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('rule add --body-file - reads body from stdin (regression)', async () => {
+      const dir = await tmpdir('syncytium-cli-stdin-');
+      try {
+        await runCli(['init', 'Stdin', '--template', 'generic'], dir);
+        const { execFileSync } = await import('node:child_process');
+        const cliPath = new URL('../dist/cli/index.js', import.meta.url);
+        const stdout = execFileSync(process.execPath, [fileURLToPath(cliPath), 'rule', 'add', '--title', 'From Stdin', '--body-file', '-', '--json'], {
+          cwd: dir,
+          input: '## Rule body from stdin\n- keep it safe\n',
+          encoding: 'utf-8'
+        });
+        const payload = JSON.parse(stdout);
+        assert.equal(payload.ok, true);
+        const rule = await fs.readFile(path.join(dir, '.syncytium', 'rules', 'from-stdin.md'), 'utf-8');
+        assert.match(rule, /Rule body from stdin/);
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
+  });
   describe('release metadata', () => {
     test('VERSION matches package.json', async () => {
       const pkg = JSON.parse(

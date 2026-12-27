@@ -174,20 +174,29 @@ program
   .option('-t, --target <adapters...>', 'Specific adapter targets to inspect')
   .option('--check', 'Exit with code 1 when any drift or orphan is detected (for CI)', false)
   .option('--full', 'Show complete patches instead of truncated hunks', false)
+  .addOption(new Option('--format <format>', 'Output format').choices(['text', 'json', 'github']).default('text'))
   .action(async (options) => {
     try {
-      if (!jsonMode) {
-        console.log(pc.cyan('🔍 Inspecting context drift between .syncytium/ and bridge files...'));
-        line('─'.repeat(74));
+      const format = jsonMode ? 'json' : (options.format ?? 'text');
+      if (format === 'text') {
+        console.log(pc.cyan('Inspecting context drift between .syncytium/ and bridge files...'));
+        line('-'.repeat(74));
       }
 
       const diffResult = await engine.diff(options.target, { full: options.full });
 
-      if (jsonMode) {
+      if (format === 'json') {
         emit(diffResult);
+      } else if (format === 'github') {
+        for (const item of diffResult.items) {
+          if (item.status === 'identical') continue;
+          const title = item.status === 'unmanaged' ? 'Orphaned bridge file' : 'Context drift';
+          const message = (item.driftSummary ?? item.status).replace(/[\r\n]+/g, ' ').trim();
+          console.log(`::error file=${item.relativePath},title=${title}::${message}`);
+        }
       } else {
         printDiff(diffResult, options.full);
-        line('─'.repeat(74));
+        line('-'.repeat(74));
         const s = diffResult.summary;
         console.log(
           `Summary: ${pc.green(s.identical + ' in sync')}, ${pc.yellow(s.modified + ' modified')}, ` +
@@ -201,8 +210,8 @@ program
 
       // The whole point of the flag: make CI and git hooks able to fail.
       if (options.check && diffResult.hasDrift) {
-        if (!jsonMode) {
-          console.error(pc.red('❌ Context drift detected. Run `syncytium sync` and commit the result.'));
+        if (format === 'text') {
+          console.error(pc.red('Context drift detected. Run `syncytium sync` and commit the result.'));
         }
         process.exit(1);
       }
@@ -305,6 +314,7 @@ program
   .option('-f, --file <files...>', 'Recently touched / modified files')
   .option('-n, --notes <notes>', 'Contextual guidance or warnings for next agent')
   .option('--no-sync', 'Update state without propagating to bridge files')
+  .option('--dry-run', 'Preview the resulting handoff state without writing files', false)
   .option('-F, --force', 'Ignore an active multi-agent lock', false)
   .action(async (options) => {
     try {
@@ -357,14 +367,19 @@ program
         touchedFiles,
         notes,
         autoSync: options.sync !== false,
-        force: options.force
+        force: options.force,
+        dryRun: options.dryRun
       });
 
       if (jsonMode) {
-        emit({ ok: true, handoff });
+        emit({ ok: true, dryRun: options.dryRun === true, handoff });
         return;
       }
-      console.log(pc.green('✅ Handoff updated and propagated to all AI tools:'));
+      console.log(
+        options.dryRun
+          ? pc.green('? Handoff dry-run (no files written):')
+          : pc.green('? Handoff updated and propagated to all AI tools:')
+      );
       console.log(`  ${pc.bold('Active Agent:')} ${pc.yellow(handoff.activeAgent)}`);
       console.log(`  ${pc.bold('Next Agent:')}   ${pc.magenta(handoff.nextAgent || 'Any')}`);
       console.log(`  ${pc.bold('Status:')}       ${pc.blue(handoff.status.toUpperCase())}`);
@@ -738,7 +753,7 @@ program
   .option('-t, --title <title>', 'Rule title (for add)')
   .option('-d, --description <text>', 'Rule description (for add)')
   .option('-b, --body <text>', 'Rule body markdown (for add)')
-  .option('-B, --body-file <path>', 'Read the rule body from a file (for add)')
+  .option('-B, --body-file <path>', 'Read the rule body from a file, or "-" for stdin (for add)')
   .option('-g, --glob <globs...>', 'Target globs; presence makes the rule glob-scoped')
   .option('--tag <tags...>', 'Tags for the rule')
   .option('-p, --priority <level>', 'Rule priority: low | medium | high')
@@ -1226,6 +1241,11 @@ function fail(err: unknown, prefix: string): never {
 }
 
 async function readTextFile(target: string): Promise<string> {
+  if (target === '-') {
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    return Buffer.concat(chunks).toString('utf-8');
+  }
   const fs = await import('node:fs/promises');
   return fs.readFile(target, 'utf-8');
 }

@@ -99,6 +99,10 @@ const ReleaseLockInput = z.object({
   agent: z.string().optional(),
   force: z.boolean().default(false)
 });
+const RenewLockInput = z.object({
+  agent: z.string().min(1),
+  leaseMinutes: z.coerce.number().int().min(1).max(24 * 60).default(30)
+});
 
 export function createSyncytiumMcpServer(rootDir: string = process.cwd()) {
   const engine = new SyncytiumEngine(rootDir);
@@ -581,6 +585,23 @@ export function createSyncytiumMcpServer(rootDir: string = process.cwd()) {
         }
       },
       {
+        name: 'syncytium_lock_renew',
+        description: 'Write. Extend the workspace lease held by this agent (idempotent heartbeat).',
+        annotations: ann('syncytium_lock_renew'),
+        inputSchema: {
+          type: 'object',
+          properties: {
+            agent: { type: 'string', description: 'The agent that currently holds the lease' },
+            leaseMinutes: {
+              type: 'number',
+              default: 30,
+              description: 'Lease length in minutes from now (1-1440)'
+            }
+          },
+          required: ['agent']
+        }
+      },
+      {
         name: 'syncytium_lock_status',
         description: 'Read-only. Report who currently holds the workspace lease and when it expires.',
         annotations: ann('syncytium_lock_status'),
@@ -975,6 +996,13 @@ export function createSyncytiumMcpServer(rootDir: string = process.cwd()) {
           if (!parsed.ok) return parsed.error;
           const res = await engine.releaseLock(parsed.value.agent, parsed.value.force);
           return res.released ? text(res.message) : failure(res.message);
+        }
+
+        case 'syncytium_lock_renew': {
+          const parsed = parse(args, RenewLockInput);
+          if (!parsed.ok) return parsed.error;
+          const res = await engine.renewLock(parsed.value.agent, parsed.value.leaseMinutes);
+          return res.renewed ? text(res.message) : failure(res.message);
         }
 
         case 'syncytium_lock_status': {

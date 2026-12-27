@@ -53,11 +53,12 @@ jobs:
           fi
 
   self-test:
-    name: Build, Typecheck & Test (Node ${{ matrix.node-version }})
-    runs-on: ubuntu-latest
+    name: Build, Typecheck & Test (${{ matrix.os }}, Node ${{ matrix.node-version }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
         # Node 20 was dropped: GitHub runners force it onto Node 24 and emit a
         # deprecation warning on every job. engines still allows >=20 consumers.
         node-version: [22.x, 24.x]

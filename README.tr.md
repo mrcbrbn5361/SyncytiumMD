@@ -14,7 +14,7 @@ altyapısıdır.*
 [![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
-[English](./README.md) · [Türkçe](./README.tr.md)
+[English](./README.md) · [简体中文](./README.zh.md) · [Türkçe](./README.tr.md) · [Español](./README.es.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [हिन्दी](./README.hi.md) · [Deutsch](./README.de.md) · [Français](./README.fr.md) · [Português](./README.pt.md) · [Русский](./README.ru.md)
 
 </div>
 
@@ -64,6 +64,7 @@ CLAUDE.md   AGENTS.md   GEMINI.md   AGENT.md   CONVENTIONS.md
 .cursorrules   .clinerules   .roomodes   .windsurfrules   .traerules
 .cursor/rules/*.mdc          .gemini/antigravity/rules/*.md
 .github/copilot-instructions.md + .github/instructions/*.instructions.md
+.kiro/steering/*.md
 ```
 
 Üretilen her dosya kaynağını belirten bir banner taşır ve
@@ -142,7 +143,7 @@ kapısı, lint) ve her sorun için uygulanabilir bir `fix:` ipucu basar. `lint` 
 
 ### 4. Ajanların kendi işletebildiği MCP sunucusu
 
-Her komutu insan çalıştırmak zorunda değil: MCP sunucusu **23 araç** sunar
+Her komutu insan çalıştırmak zorunda değil: MCP sunucusu **24 araç** sunar
 (`syncytium_get_context`, `syncytium_handoff`, `syncytium_sync`,
 `syncytium_diff`, `syncytium_lock_acquire`, …). Her girdi zod ile doğrulanır ve
 kapatılır, her araç dürüst MCP güvenlik etiketleri bildirir ve sunucu araç
@@ -179,7 +180,7 @@ git'te, hepsi ajanların kendisinin kullanabilmesi için MCP aracı olarak açı
 | Denetim izli ajan devri | ❌ | ✅ |
 | Kiralama tabanlı workspace kilidi | ❌ | ✅ |
 | CI sapma kapısı (gerçek unified diff, exit 1) | ❌ | ✅ |
-| Ajanların kendi kendine kullandığı MCP sunucusu | ❌ | ✅ (23 zod doğrulamalı araç) |
+| Ajanların kendi kendine kullandığı MCP sunucusu | ❌ | ✅ (24 zod doğrulamalı araç) |
 | Geri alınabilir kural/ADR silme | ❌ | ✅ (çöp kutusu + geri yükle) |
 | Tüm bağlamın 3D bilgi grafiği | ❌ | ✅ |
 | Mevcut yapılandırmaları geri içe aktarma | ❌ | ✅ |
@@ -214,7 +215,7 @@ syncytium init && syncytium sync
 
 | Yüzey | Desteklenen |
 |---|---|
-| **Hazır adaptörler (10)** | Cursor · Claude Code · GitHub Copilot · Cline / Roo Code · Antigravity (Gemini) · Windsurf · Trae · OpenCode · AGENTS.md (Codex ve her AGENTS.md aracı) · GEMINI.md |
+| **Hazır adaptörler (11)** | Cursor · Claude Code · GitHub Copilot · Cline / Roo Code · Antigravity (Gemini) · Windsurf · Trae · OpenCode · Amazon Kiro · AGENTS.md (Codex ve her AGENTS.md aracı) · GEMINI.md |
 | **Diğer her araç** | `syncytium.config.json` içinde [özel adaptör](#özel-adaptörler) (kod yok) — ör. Zed, Aider, Continue |
 | **MCP istemcileri** | Her stdio MCP istemcisi: Claude Code, Cursor, VS Code Copilot, Cline, OpenCode, Windsurf… |
 | **Platformlar** | Windows, macOS ve Linux; CI, Ubuntu üzerinde Node 22 ve 24 doğrular |
@@ -224,12 +225,12 @@ syncytium init && syncytium sync
 
 | | |
 |---|---|
-| **10 hazır adaptör** | Cursor, Claude Code, GitHub Copilot, Cline/Roo, Antigravity, Windsurf, Trae, OpenCode, **AGENTS.md**, **GEMINI.md** |
+| **11 hazır adaptör** | Cursor, Claude Code, GitHub Copilot, Cline/Roo, Antigravity, Windsurf, Trae, OpenCode, Amazon Kiro, **AGENTS.md**, **GEMINI.md** |
 | **Stack farkındalıklı şablonlar** | TypeScript, JavaScript, Python, Go, **Rust**, Java, Kotlin, PHP, Ruby, .NET, Swift, Elixir, genel |
 | **Çoklu ajan güvenliği** | Kalp atışı olan kiralama tabanlı çalışma alanı kilidi, handoff sopası, 100 kayıtlık denetim izi. Kilit `handoff`'u doğrudan engeller; `enforceLock: true` ayarladığında `sync`'i de engeller (varsayılanında uyarı verir — bkz. [Zorlama kapsamı](#kilit-gerçekte-ne-kadar-zorluyor)) |
 | **Sapma tespiti** | Gerçek unified diff'ler, sahipsiz dosya tespiti ve CI'da gerçekten hata kodu döndüren `--check` |
 | **Canlı 3D grafik** | WebGL bilgi kozmosu, vault gezgini, Markdown belge okuyucu — `127.0.0.1`'e bağlı |
-| **MCP sunucusu** | zod doğrulamalı girdi, dürüst güvenlik etiketleri, yerleşik hız sınırları ve geri alınabilir silmeler ile 23 araç |
+| **MCP sunucusu** | zod doğrulamalı girdi, dürüst güvenlik etiketleri, yerleşik hız sınırları ve geri alınabilir silmeler ile 24 araç |
 | **CI + git hook** | `syncytium ci` ve `syncytium hook install` ikisi de sıfır sapmayı zorunlu kılar |
 | **Her yerde `--json`** | Her komut makine tarafından okunabilir çıktı üretir |
 
@@ -313,6 +314,10 @@ syncytium ci                        # .github/workflows/syncytium.yml sapma kap�
 syncytium ci --force                # mevcut workflow'u yeniden üret
 ```
 
+GitHub Actions'ta `syncytium diff --check --format=github` her sapmış dosyada
+tıklanabilir anotasyon üretir (`syncytium ci` ile kurulan workflow bu biçimi
+kullanır). Makine okunur çıktı için `--format=json` kullanın.
+
 ### Bilgi grafiği
 
 ```bash
@@ -345,7 +350,7 @@ yoksa `EMPTY` olarak işaretlenir.
   "mcpServers": {
     "syncytium": {
       "command": "npx",
-      "args": ["--ignore-scripts", "-y", "-p", "syncytium-md@0.3.2", "syncytium-mcp"],
+      "args": ["--ignore-scripts", "-y", "-p", "syncytium-md@0.4.0", "syncytium-mcp"],
       "cwd": "${workspaceFolder}",
       "env": {
         "SYNCYTIUM_TOKEN": "${SYNCYTIUM_TOKEN}"
@@ -360,11 +365,11 @@ ile başlatırken `--ignore-scripts` geçin, bir çalışma alanında gerçekten
 ihtiyaç duyulan 3-5 MCP bağlayıcısını açık tutun ve kısa ömürlü, salt-okunur
 kimlik bilgisini komut argümanları yerine `env` bloğu üzerinden iletin.
 
-CLI zaten kuruluysa `syncytium mcp` de olur. Sunucu 23 araç sunar:
+CLI zaten kuruluysa `syncytium mcp` de olur. Sunucu 24 araç sunar:
 `syncytium_get_context`, `syncytium_handoff`, `syncytium_create_rule`,
 `syncytium_update_rule`, `syncytium_remove_rule`, `syncytium_record_decision`,
 `syncytium_sync`, `syncytium_diff`, `syncytium_doctor`, `syncytium_validate`,
-`syncytium_validate_fix`, `syncytium_lock_acquire/release/status`,
+`syncytium_validate_fix`, `syncytium_lock_acquire/release/renew/status`,
 `syncytium_get_graph`, `syncytium_list_trash`, `syncytium_restore` ve fazlası.
 Her girdi zod ile doğrulanır ve `additionalProperties: false` ile kapatılır; her
 alan belgelenir; kararlı her salt-okunur araç bir `outputSchema` bildirir ve
@@ -467,6 +472,8 @@ Evet, kurulduktan sonra.
 npm install
 npm run verify      # typecheck -> build -> test (Node 20+)
 ```
+
+**Renkler.** Terminal çıktısı `picocolors` kullanır ve standart [`NO_COLOR`](https://no-color.org/) ile `FORCE_COLOR` ortam değişkenlerini dikkate alır: CI veya betiklerde ANSI renk dizilerini kapatmak için `NO_COLOR=1` ayarlayın; pipe üzerinden çalışırken renkli çıktıyı zorlamak için (`NO_COLOR` ayarlı değilken) `FORCE_COLOR=1` kullanın.
 
 Demo görselleri yeniden üretilebilir ve **gerçek** CLI'ı kaydeder — hiçbir çıktı
 sahte değildir:

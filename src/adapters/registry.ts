@@ -14,6 +14,7 @@ import { TraeAdapter } from './builtin/trae.js';
 import { OpenCodeAdapter } from './builtin/opencode.js';
 import { AgentsAdapter } from './builtin/agents.js';
 import { GeminiAdapter } from './builtin/gemini.js';
+import { KiroAdapter } from './builtin/kiro.js';
 import { GenericAdapter, type GenericAdapterConfig } from './builtin/generic.js';
 
 export interface WriteOptions {
@@ -51,6 +52,7 @@ export class AdapterRegistry {
     this.register(new OpenCodeAdapter());
     this.register(new AgentsAdapter());
     this.register(new GeminiAdapter());
+    this.register(new KiroAdapter());
   }
 
   register(adapter: AgentAdapter): void {

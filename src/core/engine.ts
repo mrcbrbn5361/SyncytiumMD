@@ -651,6 +651,38 @@ export class SyncytiumEngine {
           message: `All ${s.identical} bridge files are fully synchronized with .syncytium/`
         });
       }
+
+      // 6b. Advisory mtime hint (content drift is diff's job; this only flags stale timestamps).
+      try {
+        const sourceNewest = await this.newestMtimeInSyncytium();
+        if (sourceNewest !== null) {
+          const stale: string[] = [];
+          for (const item of diffResult.items) {
+            if (item.status === 'missing_on_disk') continue;
+            const stat = await fs.stat(path.join(this.storage.rootDir, item.relativePath)).catch(() => null);
+            if (stat && stat.mtimeMs < sourceNewest) stale.push(item.relativePath);
+          }
+          checks.push(
+            stale.length > 0
+              ? {
+                  id: 'stale-bridges',
+                  name: 'Bridge File Freshness (mtime hint)',
+                  status: 'warn',
+                  message: `${stale.length} bridge file(s) are older than the newest .syncytium/ source (advisory: content drift is reported by "Bridge Files Status").`,
+                  detail: stale.slice(0, 8).join(', ') + (stale.length > 8 ? ` … (+${stale.length - 8} more)` : ''),
+                  fix: 'syncytium sync'
+                }
+              : {
+                  id: 'stale-bridges',
+                  name: 'Bridge File Freshness (mtime hint)',
+                  status: 'ok',
+                  message: 'Bridge file mtimes are not older than the canonical .syncytium/ source (advisory check).'
+                }
+          );
+        }
+      } catch {
+        // Advisory only - never fail doctor because mtime inspection was inconclusive.
+      }
     } catch (err) {
       checks.push({
         id: 'drift',
@@ -775,6 +807,7 @@ export class SyncytiumEngine {
     notes?: string;
     autoSync?: boolean;
     force?: boolean;
+    dryRun?: boolean;
   }): Promise<HandoffState> {
     const current = await this.storage.loadHandoff();
     const config = await this.storage.loadConfig();
@@ -809,6 +842,10 @@ export class SyncytiumEngine {
       contextNotes: params.notes ?? current.contextNotes,
       lastUpdated: new Date().toISOString()
     };
+
+    if (params.dryRun) {
+      return updated;
+    }
 
     await this.storage.writeHandoff(updated);
 
@@ -1620,6 +1657,34 @@ ${content.trim()}
   }
 
   // ---------------------------------------------------------------- hooks ---
+
+  /**
+   * Newest mtime under .syncytium/ for the sources that actually feed generated
+   * bridge files. Machine-local state (lock.json) and the trash/history are
+   * excluded so they do not create false "stale bridge" hints.
+   */
+  private async newestMtimeInSyncytium(): Promise<number | null> {
+    const roots = [
+      this.storage.rulesDir,
+      this.storage.handoffPath,
+      this.storage.architecturePath,
+      this.storage.configPath,
+      path.join(this.storage.memoryDir, 'decisions.md')
+    ];
+    let newest: number | null = null;
+    const walk = async (target: string): Promise<void> => {
+      const stat = await fs.stat(target).catch(() => null);
+      if (!stat) return;
+      if (stat.isDirectory()) {
+        const entries = await fs.readdir(target).catch(() => [] as string[]);
+        for (const entry of entries) await walk(path.join(target, entry));
+        return;
+      }
+      if (newest === null || stat.mtimeMs > newest) newest = stat.mtimeMs;
+    };
+    for (const root of roots) await walk(root);
+    return newest;
+  }
 
   private async gitHookStatus(): Promise<{ installed: boolean; mode: 'auto-sync' | 'drift-check' | 'unknown' }> {
     try {

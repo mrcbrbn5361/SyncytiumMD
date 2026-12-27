@@ -81,6 +81,7 @@ export const TOOL_SAFETY: Record<string, ToolSafetyPolicy> = {
   syncytium_doctor: { effect: 'read', annotations: read('Read-only workspace health check'), maxCalls: 20, windowMs: MINUTE },
   syncytium_lock_acquire: { effect: 'write', annotations: write('Acquire the workspace lease'), maxCalls: 60, windowMs: MINUTE },
   syncytium_lock_release: { effect: 'write', annotations: write('Release the workspace lease', true), maxCalls: 60, windowMs: MINUTE },
+  syncytium_lock_renew: { effect: 'write', annotations: write('Renew the workspace lease', true), maxCalls: 60, windowMs: MINUTE },
   syncytium_lock_status: { effect: 'read', annotations: read('Read lease status'), maxCalls: 120, windowMs: MINUTE },
   syncytium_get_graph: { effect: 'read', annotations: read('Get the knowledge graph'), maxCalls: 60, windowMs: MINUTE },
   syncytium_import: { effect: 'write', annotations: write('Import unmanaged rule files', true), maxCalls: 5, windowMs: MINUTE },

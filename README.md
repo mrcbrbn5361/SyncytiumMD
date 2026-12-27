@@ -14,7 +14,7 @@ infrastructure around it.*
 [![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
-[English](./README.md) · [Türkçe](./README.tr.md)
+[English](./README.md) · [简体中文](./README.zh.md) · [Türkçe](./README.tr.md) · [Español](./README.es.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [हिन्दी](./README.hi.md) · [Deutsch](./README.de.md) · [Français](./README.fr.md) · [Português](./README.pt.md) · [Русский](./README.ru.md)
 
 </div>
 
@@ -64,6 +64,7 @@ CLAUDE.md   AGENTS.md   GEMINI.md   AGENT.md   CONVENTIONS.md
 .cursorrules   .clinerules   .roomodes   .windsurfrules   .traerules
 .cursor/rules/*.mdc          .gemini/antigravity/rules/*.md
 .github/copilot-instructions.md + .github/instructions/*.instructions.md
+.kiro/steering/*.md
 ```
 
 Every generated file carries a banner saying where it came from, and
@@ -141,7 +142,7 @@ fixable.
 ### 4. An MCP server the agents can operate themselves
 
 Instead of the human running every command, the agent can: the MCP server
-exposes **23 tools** (`syncytium_get_context`, `syncytium_handoff`,
+exposes **24 tools** (`syncytium_get_context`, `syncytium_handoff`,
 `syncytium_sync`, `syncytium_diff`, `syncytium_lock_acquire`, …). Every input is
 zod-validated and closed, every tool declares honest MCP safety annotations, and
 the server enforces per-tool rate limits in-process. Destructive tools are
@@ -176,7 +177,7 @@ all exposed as MCP tools so the agents can operate them themselves.
 | Agent handoff with audit trail | ❌ | ✅ |
 | Lease-based workspace lock | ❌ | ✅ |
 | CI drift gate (real unified diffs, exit 1) | ❌ | ✅ |
-| MCP server so agents self-serve | ❌ | ✅ (23 zod-validated tools) |
+| MCP server so agents self-serve | ❌ | ✅ (24 zod-validated tools) |
 | Recoverable deletion of rules/ADRs | ❌ | ✅ (trash + restore) |
 | 3D knowledge graph of the whole context | ❌ | ✅ |
 | Reverse-import existing configs | ❌ | ✅ |
@@ -190,7 +191,7 @@ many tool configs. SyncytiumMD generates configs too — but the bet is differen
 audited handoff baton, an agent-renewable workspace lease, an MCP server that
 operates the canonical context itself, and a 3D view of the whole workspace
 context in one CLI. Rulesync has 66 tool targets and no coordination; SyncytiumMD
-has 10 adapters and the coordination the incumbents skip. If tool coverage is all
+has 11 adapters and the coordination the incumbents skip. If tool coverage is all
 you need, use them — and `syncytium import` will happily absorb what they
 generated.
 
@@ -213,7 +214,7 @@ Requires **Node.js 20+**.
 
 | Surface | Supported |
 |---|---|
-| **Built-in adapters (10)** | Cursor · Claude Code · GitHub Copilot · Cline / Roo Code · Antigravity (Gemini) · Windsurf · Trae · OpenCode · AGENTS.md (Codex and any AGENTS.md tool) · GEMINI.md |
+| **Built-in adapters (11)** | Cursor · Claude Code · GitHub Copilot · Cline / Roo Code · Antigravity (Gemini) · Windsurf · Trae · OpenCode · Amazon Kiro · AGENTS.md (Codex and any AGENTS.md tool) · GEMINI.md |
 | **Any other tool** | A [custom adapter](#custom-adapters) in `syncytium.config.json` (no code) — e.g. Zed, Aider, Continue |
 | **MCP clients** | Any stdio MCP client: Claude Code, Cursor, VS Code Copilot, Cline, OpenCode, Windsurf… |
 | **Platforms** | Windows, macOS and Linux; CI verifies Ubuntu on Node 22 and 24 |
@@ -223,12 +224,12 @@ Requires **Node.js 20+**.
 
 | | |
 |---|---|
-| **10 built-in adapters** | Cursor, Claude Code, GitHub Copilot, Cline/Roo, Antigravity, Windsurf, Trae, OpenCode, **AGENTS.md**, **GEMINI.md** |
+| **11 built-in adapters** | Cursor, Claude Code, GitHub Copilot, Cline/Roo, Antigravity, Windsurf, Trae, OpenCode, Amazon Kiro, **AGENTS.md**, **GEMINI.md** |
 | **Stack-aware starters** | TypeScript, JavaScript, Python, Go, **Rust**, Java, Kotlin, PHP, Ruby, .NET, Swift, Elixir, generic |
 | **Multi-agent safety** | A lease-based workspace lock with heartbeat, a handoff baton, and a 100-entry audit trail. The lock blocks `handoff` outright and blocks `sync` when you set `enforceLock: true` (advisory warning by default — see [Enforcement](#how-much-does-the-lock-actually-enforce)) |
 | **Drift detection** | Real unified diffs, orphan detection, and a `--check` flag that actually exits non-zero |
 | **Live 3D graph** | WebGL knowledge cosmos, vault explorer, Markdown document reader — bound to `127.0.0.1` |
-| **MCP server** | 23 tools with zod-validated inputs, honest safety annotations, built-in rate limits, and recoverable deletions |
+| **MCP server** | 24 tools with zod-validated inputs, honest safety annotations, built-in rate limits, and recoverable deletions |
 | **CI + git hooks** | `syncytium ci` and `syncytium hook install` both gate on zero drift |
 | **`--json` everywhere** | Every command emits machine-readable output for agents and CI |
 
@@ -311,6 +312,10 @@ syncytium ci                # .github/workflows/syncytium.yml drift gate
 syncytium ci --force        # regenerate an existing workflow
 ```
 
+In GitHub Actions, `syncytium diff --check --format=github` emits clickable
+annotations on each drifted file (the workflow installed by `syncytium ci` uses
+this format). Use `--format=json` for machine-readable output.
+
 ### Knowledge graph
 
 ```bash
@@ -343,7 +348,7 @@ whether their targets exist on disk.
   "mcpServers": {
     "syncytium": {
       "command": "npx",
-      "args": ["--ignore-scripts", "-y", "-p", "syncytium-md@0.3.2", "syncytium-mcp"],
+      "args": ["--ignore-scripts", "-y", "-p", "syncytium-md@0.4.0", "syncytium-mcp"],
       "cwd": "${workspaceFolder}",
       "env": {
         "SYNCYTIUM_TOKEN": "${SYNCYTIUM_TOKEN}"
@@ -359,11 +364,11 @@ connectors a workspace actually needs, and pass any short-lived, read-only
 credential through the `env` block rather than command arguments.
 
 Or `syncytium mcp` if you already have the CLI installed. The server exposes
-23 tools, including `syncytium_get_context`, `syncytium_handoff`,
+24 tools, including `syncytium_get_context`, `syncytium_handoff`,
 `syncytium_create_rule`, `syncytium_update_rule`, `syncytium_remove_rule`,
 `syncytium_record_decision`, `syncytium_sync`, `syncytium_diff`,
 `syncytium_doctor`, `syncytium_validate`, `syncytium_validate_fix`,
-`syncytium_lock_acquire/release/status`, `syncytium_get_graph`,
+`syncytium_lock_acquire/release/renew/status`, `syncytium_get_graph`,
 `syncytium_list_trash`, `syncytium_restore` and more.
 Every input is zod-validated and closed with `additionalProperties: false`;
 every property is documented; every stable read tool declares an `outputSchema`
@@ -466,6 +471,8 @@ Yes, once installed.
 npm install
 npm run verify      # typecheck -> build -> test (Node 20+)
 ```
+
+**Colors.** Terminal output uses `picocolors` and honors the standard [`NO_COLOR`](https://no-color.org/) and `FORCE_COLOR` environment variables: set `NO_COLOR=1` in CI or scripts to strip all ANSI color sequences, or `FORCE_COLOR=1` (with `NO_COLOR` unset) to force colored output when piping.
 
 Demo assets are reproducible and record the **real** CLI — nothing is mocked:
 

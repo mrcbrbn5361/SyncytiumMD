@@ -34,6 +34,7 @@ export * from './adapters/builtin/trae.js';
 export * from './adapters/builtin/opencode.js';
 export * from './adapters/builtin/agents.js';
 export * from './adapters/builtin/gemini.js';
+export * from './adapters/builtin/kiro.js';
 export * from './adapters/builtin/generic.js';
 export * from './ui/markdown.js';
 export * from './ui/template.js';
