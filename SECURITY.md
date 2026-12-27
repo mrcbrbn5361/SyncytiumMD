@@ -4,8 +4,9 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 0.3.x   | Yes       |
-| < 0.3.0 | No — please upgrade |
+| 0.4.x   | Yes       |
+| 0.3.x   | Security fixes only (upgrade recommended) |
+| < 0.3.0 | No - please upgrade |
 
 ## Reporting a vulnerability
 
@@ -23,7 +24,7 @@ public disclosure.
   `127.0.0.1` and rejects non-loopback `Host` headers (DNS-rebinding guard).
   Only use `--allow-remote` on a network you trust.
 - `/api/file` never serves in-root secrets (`.env*`, `*.pem`, `*.key`,
-  `id_rsa`, `.npmrc`, `.netrc`, …) or anything under `.git/`, and enforces a
+  `id_rsa`, `.npmrc`, `.netrc`, etc.) or anything under `.git/`, and enforces a
   root-containment check on every path.
 - `syncytium clean` deletes only files carrying the Syncytium banner; your
   hand-written files are never touched.
@@ -31,7 +32,7 @@ public disclosure.
   ADRs, or handoff notes: stdout is the MCP JSON-RPC transport, so secrets
   must never be logged.
 
-## MCP tool safety model (v0.3.0+)
+## MCP tool safety model
 
 - Every tool advertises MCP `annotations`: `readOnlyHint`, `destructiveHint`,
   `idempotentHint`, `openWorldHint`. `src/mcp/safety.ts` is the single source of
