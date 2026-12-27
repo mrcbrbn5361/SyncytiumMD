@@ -14,7 +14,7 @@ infrastructure around it.*
 [![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
 
-[English](./README.md) · [简体中文](./README.zh.md) · [Türkçe](./README.tr.md) · [Español](./README.es.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [हिन्दी](./README.hi.md) · [Deutsch](./README.de.md) · [Français](./README.fr.md) · [Português](./README.pt.md) · [Русский](./README.ru.md)
+[English](./README.md) · [简体中文](./docs/readmes/README.zh.md) · [Türkçe](./docs/readmes/README.tr.md) · [Español](./docs/readmes/README.es.md) · [日本語](./docs/readmes/README.ja.md) · [한국어](./docs/readmes/README.ko.md) · [हिन्दी](./docs/readmes/README.hi.md) · [Deutsch](./docs/readmes/README.de.md) · [Français](./docs/readmes/README.fr.md) · [Português](./docs/readmes/README.pt.md) · [Русский](./docs/readmes/README.ru.md)
 
 </div>
 
@@ -348,7 +348,7 @@ whether their targets exist on disk.
   "mcpServers": {
     "syncytium": {
       "command": "npx",
-      "args": ["--ignore-scripts", "-y", "-p", "syncytium-md@0.4.0", "syncytium-mcp"],
+      "args": ["--ignore-scripts", "-y", "-p", "syncytium-md@0.4.1", "syncytium-mcp"],
       "cwd": "${workspaceFolder}",
       "env": {
         "SYNCYTIUM_TOKEN": "${SYNCYTIUM_TOKEN}"
