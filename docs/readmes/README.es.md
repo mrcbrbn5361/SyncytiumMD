@@ -1,52 +1,36 @@
 <div align="center">
-
 # 🧬 SyncytiumMD
-
 **Un solo contexto. Cada herramienta de IA para programar. Agentes coordinados. Cero deriva.**
-
 *AGENTS.md es el estándar de instrucciones. SyncytiumMD es la infraestructura
 de flujo de trabajo que lo rodea.*
-
 [![npm](https://img.shields.io/npm/v/syncytium-md)](https://www.npmjs.com/package/syncytium-md)
 [![CI](https://github.com/mrcbrbn5361/SyncytiumMD/actions/workflows/syncytium.yml/badge.svg)](https://github.com/mrcbrbn5361/SyncytiumMD/actions/workflows/syncytium.yml)
 [![MCP Registry](https://img.shields.io/badge/MCP-Registry-active-7c3aed)](https://registry.modelcontextprotocol.io/)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-5FA04E)](https://nodejs.org)
-[![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
-
+[![License](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](../../CONTRIBUTING.md)
 [English](../../README.md) · [简体中文](./README.zh.md) · [Türkçe](./README.tr.md) · [Español](./README.es.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [हिन्दी](./README.hi.md) · [Deutsch](./README.de.md) · [Français](./README.fr.md) · [Português](./README.pt.md) · [Русский](./README.ru.md)
-
+> Nota: esta traducción es un borrador generado por IA. Se agradece la revisión por hablantes nativos.
 </div>
-
 ---
-
-![Dos agentes colisionan; el lease rechaza al segundo](./docs/assets/collision.gif)
-
+![Dos agentes colisionan; el lease rechaza al segundo](../assets/collision.gif)
 *El fallo real para el que existe esto: Cursor tiene el espacio de trabajo,
 Claude Code lo pide y recibe un **`🚫` con exit 1** en lugar de editar los
 mismos archivos en silencio. Luego lee quién tiene el lease, espera el relevo y
 continúa con el estado real de "hecho / siguiente".*
-
 <details>
 <summary>Y el recorrido completo de funciones (init → sync → handoff → puerta de deriva)</summary>
-
-![SyncytiumMD en acción](./docs/assets/demo.gif)
-
+![SyncytiumMD en acción](../assets/demo.gif)
 *Un `init` crea `.syncytium/`, `sync` genera los archivos puente de cada
 herramienta, `handoff` pasa el relevo y `diff --check` hace fallar CI en cuanto
 un archivo generado se desvía de la fuente de verdad.*
-
 </details>
-
 ---
-
 ## El problema
-
 Usas **Cursor** en el trabajo, **Claude Code** en la terminal, **Copilot** en
 los pull requests y tres agentes CLI en CI. Cada uno quiere su propio archivo de
 instrucciones. Así que mantienes cuatro copias de las mismas reglas, se
 desalinean y ningún agente sabe qué hicieron los demás ayer.
-
 ## La idea
 
 Mantén las reglas **una sola vez**, en `.syncytium/`, y *transpílalas* al
@@ -333,7 +317,7 @@ syncytium graph --compact              # ocultar nodos de archivos y etiquetas
 syncytium graph --no-open --port 4000
 ```
 
-![Grafo de conocimiento 3D de SyncytiumMD](./docs/assets/graph.png)
+![Grafo de conocimiento 3D de SyncytiumMD](../assets/graph.png)
 
 *El cosmos real de `syncytium graph` para un proyecto generado: nodos de reglas
 coloreados por categoría, adaptadores, archivos generados, nodos de handoff y
@@ -502,8 +486,8 @@ lease o la puerta de deriva hace fallar la grabación en lugar de producir un GI
 más bonito en silencio. Necesita ffmpeg + un Chromium local; ver el comentario
 de cabecera en cada script.
 
-Ver [CONTRIBUTING.md](./CONTRIBUTING.md) y
-[`.syncytium/architecture.md`](./.syncytium/architecture.md).
+Ver [CONTRIBUTING.md](../../CONTRIBUTING.md) y
+[`.syncytium/architecture.md`](../../.syncytium/architecture.md).
 
 ## Historia
 
@@ -513,20 +497,15 @@ un solo autor y pocos recursos hizo insostenible copiar las mismas reglas en
 cada herramienta. La idea de `memory.md` de un amigo se convirtió en una capa
 única de memoria compartida: mantener las reglas una sola vez en `.syncytium/`
 y transpilarlas al formato de cada herramienta.
-
 SyncytiumMD creció a partir de esa necesidad: una fuente, un relevo de handoff
 y un lock para coordinación multiagente, y `diff --check` para detener CI ante
 la deriva.
-
 ## ⭐ Si te ahorra una colisión
-
 Si SyncytiumMD te ahorra un conflicto silencioso entre dos agentes — o una hora
 de copiar y pegar las mismas reglas entre herramientas — una estrella ayuda a
 que otros desarrolladores lo encuentren. Ideas, bugs y peticiones de adaptadores
 son bienvenidos en
 [Issues](https://github.com/mrcbrbn5361/SyncytiumMD/issues) y
 [Discussions](https://github.com/mrcbrbn5361/SyncytiumMD/discussions).
-
 ## Licencia
-
 MIT © [Miraç Birben](https://github.com/mrcbrbn5361)

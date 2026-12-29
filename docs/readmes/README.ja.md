@@ -2,16 +2,17 @@
 
 # 🧬 SyncytiumMD
 
-**1つのコンテキスト。すべてのAIコーディングツールへ。協調するエージェント。ドリフトゼロ。**
+**ひとつのコンテキスト。すべてのAIコーディングツール。協調するエージェント。ドリフトゼロ。**
 
-*AGENTS.md は指示の標準です。SyncytiumMD はその周りのワークフロー基盤です。*
+*AGENTS.md は指示のための標準です。SyncytiumMD はその周囲にあるワークフロー
+基盤です。*
 
 [![npm](https://img.shields.io/npm/v/syncytium-md)](https://www.npmjs.com/package/syncytium-md)
 [![CI](https://github.com/mrcbrbn5361/SyncytiumMD/actions/workflows/syncytium.yml/badge.svg)](https://github.com/mrcbrbn5361/SyncytiumMD/actions/workflows/syncytium.yml)
 [![MCP Registry](https://img.shields.io/badge/MCP-Registry-active-7c3aed)](https://registry.modelcontextprotocol.io/)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-5FA04E)](https://nodejs.org)
-[![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+[![License](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](../../CONTRIBUTING.md)
 
 [English](../../README.md) · [简体中文](./README.zh.md) · [Türkçe](./README.tr.md) · [Español](./README.es.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [हिन्दी](./README.hi.md) · [Deutsch](./README.de.md) · [Français](./README.fr.md) · [Português](./README.pt.md) · [Русский](./README.ru.md)
 
@@ -21,34 +22,55 @@
 
 ---
 
-![2つのエージェントが衝突し、リースが2つ目を拒否する](./docs/assets/collision.gif)
+![2つのエージェントが衝突し、リースが2つ目を拒否する](../assets/collision.gif)
 
-*これが存在する本当の失敗モードです：Cursor がワークスペースを保持し、Claude Code が要求すると、同じファイルを黙って編集する代わりに **`🚫` と exit 1** を受け取ります。その後、誰がリースを持っているかを読み、バトンを待ち、実際の「完了 / 次」を引き継ぎます。*
+*これが存在する実際の失敗モードです。Cursor がワークスペースを保持しているとき、
+Claude Code がそれを要求すると、同じファイルを黙って編集する代わりに
+**`🚫` と exit 1** を受け取ります。その後、誰がリースを保持しているかを確認し、
+バトンを待って、本当の「完了 / 次」を引き継いで作業を続けます。*
 
 <details>
-<summary>機能ツアー全体（init → sync → handoff → ドリフトゲート）</summary>
+<summary>そして完全な機能ツアー（init → sync → handoff → drift gate）</summary>
 
-![SyncytiumMD の動作](./docs/assets/demo.gif)
+![SyncytiumMD の動作デモ](../assets/demo.gif)
 
-*1回の `init` で `.syncytium/` を作成し、`sync` が各ツールのブリッジファイルを生成し、`handoff` がバトンを渡し、生成ファイルがソースからずれた瞬間に `diff --check` が CI を失敗させます。*
+*1回の `init` で `.syncytium/` をスキャフォールドし、`sync` が各ツールのブリッジファイルを生成し、
+`handoff` がバトンを渡し、生成ファイルが信頼できる唯一の情報源からドリフトした瞬間に
+`diff --check` が CI を失敗させます。*
 
 </details>
 
 ---
 
+
+
+
+
+
+
+
+
+
+
+
+
 ## 問題
 
-仕事では **Cursor**、ターミナルでは **Claude Code**、Pull Request では **Copilot**、CI では3つの CLI エージェントを使っています。各ツールは自分専用の指示ファイルを求めます。その結果、同じルールのコピーを4つ維持することになり、内容はずれていき、昨日ほかのエージェントが何をしたか誰も知りません。
+仕事では **Cursor** を使い、ターミナルでは **Claude Code**、プルリクエストでは
+**Copilot**、CI では3つの CLI エージェントを使っているとします。それぞれが独自の
+指示ファイルを求めます。その結果、同じルールのコピーを4つ維持することになり、
+それらはドリフトし、どのエージェントも他のエージェントが昨日何をしたかを知りません。
 
 ## アイデア
 
-ルールは `.syncytium/` に**一度だけ**保持し、各ツールのネイティブ形式へ*トランスパイル*します。
+ルールは `.syncytium/` に **一度だけ** 保持し、それを各ツールのネイティブ形式へ
+*トランスパイル*します。
 
 ```
-.syncytium/          正規・手書き・git 管理
-  rules/*.md         コードスタイル、セキュリティ、テスト、アーキテクチャ…
-  memory/decisions.md  ADR — プロジェクトがこうなっている理由
-  HANDOFF.md         ライブなエージェントバトン：誰が持ち、次は何か
+.syncytium/          canonical, human-authored, git-tracked
+  rules/*.md         code style, security, testing, architecture, …
+  memory/decisions.md  ADRs — why the project is the way it is
+  HANDOFF.md         live agent baton: who has it, what's next
         │
         │  syncytium sync
         ▼
@@ -59,93 +81,130 @@ CLAUDE.md   AGENTS.md   GEMINI.md   AGENT.md   CONVENTIONS.md
 .kiro/steering/*.md
 ```
 
-生成された各ファイルには出所を示すバナーが付き、どれかがずれると `syncytium diff --check` が CI を失敗させます。`syncytium clean` はバナー付きファイルだけを削除し、手書きのルールには触れません。
+生成されたすべてのファイルには、どこから来たかを示すバナーが付き、
+`syncytium diff --check` はいずれかがドリフトした場合に CI を失敗させます。
+`syncytium clean` はバナー付きファイルだけを削除します — 手書きのルールには
+決して触れません。
 
-## 実際に何をするか
+## 実際に何をするのか
 
-1つのCLIに5つの機能。1つずつ導入でき、どれも単独で動作します。
+1つの CLI に5つの機能があります。1つずつ導入できます。どれも単独で動作します。
 
-### 1. 1つの正規コンテキストを各ツールへトランスパイル
+### 1. ひとつの正規コンテキストを、すべてのツールへトランスパイル
 
-編集するのは `.syncytium/` だけです：
+`.syncytium/` があなたが編集する唯一の場所です。
 
-| ファイル | 内容 |
+| ファイル | ここにあるもの |
 |---|---|
-| `rules/*.md` | コードスタイル、セキュリティ、テスト、アーキテクチャなどの基準（frontmatter: `id`, `title`, `globs`, `alwaysApply`, `tags`） |
-| `memory/decisions.md` | ADR：プロジェクトがなぜこうなっているか |
-| `HANDOFF.md` | ライブバトン：誰が作業中か、完了したこと、次にやること |
-| `architecture.md` | すべてのツールが参照するシステムマップ |
-| `syncytium.config.json` | 有効なアダプタとオプション |
+| `rules/*.md` | あなたの標準 — コードスタイル、セキュリティ、テスト、アーキテクチャ… frontmatter（`id`、`title`、`globs`、`alwaysApply`、`tags`）付き |
+| `memory/decisions.md` | ADR: プロジェクトが今の形になっている理由 |
+| `HANDOFF.md` | ライブバトン: 誰が作業中か、何が完了し、次は何か |
+| `architecture.md` | すべてのツールが参照できるシステムマップ |
+| `syncytium.config.json` | 有効なアダプターとオプション |
 
-`syncytium sync` は有効な各ツールのネイティブファイルを書き出します（このリポジトリでは26ファイル：Cursor用 `.mdc`、Cline/Roo用 YAML、Copilot用 `.instructions.md`、`CLAUDE.md`、`AGENTS.md`、`GEMINI.md`、`.windsurfrules` など）。`.syncytium/` はgit上のただのMarkdownなので、ルール変更は通常のdiffとしてレビューでき、全エージェントが同じテキストを読みます。
+`syncytium sync` は、有効化された各ツールのネイティブファイル（このリポジトリでは
+26ファイル: Cursor 用の `.mdc` ルール、Cline/Roo 用の YAML、Copilot 用の
+`.instructions.md`、`CLAUDE.md`、`AGENTS.md`、`GEMINI.md`、`.windsurfrules` など）を
+書き出します。`.syncytium/` は git 内のプレーンな Markdown なので、ルールの変更は
+他の diff と同じようにレビューでき、すべてのエージェントが同じテキストを読みます。
 
-- **スタックから開始：** `init` は TypeScript / JavaScript / Python / Go / Rust / Java / Kotlin / PHP / Ruby / .NET / Swift / Elixir / generic 向けのルールとアーキテクチャを生成します。
-- **既存の設定がある？** `syncytium import` で既存の `CLAUDE.md`、`.cursorrules`、`GEMINI.md` などを `.syncytium/` に取り込みます。
-- **ツールを除外したい？** `.syncytiumignore` は gitignore 構文（`**`、`?`、ディレクトリ、`!` 否定）を `sync` と `diff` の両方でサポートします。
-- **未対応ツール？** `syncytium.config.json` にカスタムアダプタを宣言するだけでコード不要です（[カスタムアダプタ](#カスタムアダプタ)）。
+- **スタックから始める:** `init` は TypeScript、JavaScript、Python、Go、Rust、Java、Kotlin、PHP、Ruby、.NET、Swift、Elixir、または汎用プロジェクト向けのルールとアーキテクチャマップを用意します。
+- **すでに設定ファイルがある？** `syncytium import` は既存の `CLAUDE.md`、`.cursorrules`、`GEMINI.md` などを `.syncytium/` へ逆移行します。
+- **ツールを除外したい？** `.syncytiumignore` は `sync` と `diff` の両方で、完全な gitignore 構文（`**`、`?`、ディレクトリパターン、`!` による否定）をサポートします。
+- **未対応のツール？** `syncytium.config.json` でカスタムアダプターとして宣言できます — コードは不要です（[カスタムアダプター](#カスタムアダプター) を参照）。
 
-### 2. マルチエージェント協調：バトンとリース
+### 2. マルチエージェント協調: バトンとリース
 
-「今誰が作業していて、どこまで進んだか」に答える2つの仕組み：
+「今誰が作業していて、どこで止めたのか」という問いに答える2つの仕組みがあります。
 
-- **ハンドオフバトン** — `syncytium handoff` は目標、完了作業、未完了タスク、触れたファイル、メモを記録し、状態を全ブリッジファイルへ反映し、100件の監査履歴（`syncytium log`）に追加します。次のエージェントは推測ではなく実際の状態から開始できます。
-- **ワークスペースリース** — `syncytium lock acquire --agent "Cursor"` で期限付きリースを取得（デフォルト30分、`heartbeat`で更新、期限切れ後は奪取可能）。`lock status` で保持者・ホスト/PID・期限を確認できます。期限切れリースがワークスペースを凍結することはありません。
+- **ハンドオフバトン** — `syncytium handoff` は目標、完了した作業、保留中のタスク、触れたファイル、メモを記録し、状態をすべてのブリッジファイルへ伝播し、100件の監査証跡（`syncytium log`）に追記します。次のエージェントは推測ではなく、実際の状態から開始できます。
+- **ワークスペースリース** — `syncytium lock acquire --agent "Cursor"` は期限付きリース（デフォルト30分、`heartbeat` で更新可能、期限切れ後は奪取可能）を取得します。`lock status` は誰が保持しているか、どのホスト/PIDか、いつ期限切れかを表示します。期限切れのリースがワークスペースを凍結させることはありません。
 
-各コマンドがどこまで強制するかは[ロックは実際にどこまで強制するか？](#ロックは実際にどこまで強制するか)に正確に記載しています。`lock acquire` と `handoff` は exit 1 で拒否、`sync` は既定で警告し `enforceLock: true` で拒否します。リースは opt-in のエージェントを調整するもので、サンドボックスではありません。
+各コマンドがどの程度これを強制するかは、
+[ロックは実際にどこまで強制されるのか？](#ロックは実際にどこまで強制されるのか)
+に正確に記載されています — `lock acquire` と `handoff` は exit 1 で拒否し、`sync` はデフォルトで警告し、`enforceLock: true` で拒否します。リースはオプトインしたエージェントを調整するものであり、サンドボックスではありません。
 
 ### 3. 実際に失敗できるドリフトゲート
 
-生成ファイルは手編集された瞬間にずれます。`syncytium diff` はファイルごとの実際の unified patch を表示し、`diff --check` はドリフトや孤児があれば exit 1 を返します。これが CI で使える理由です。
+生成されたコピーは、誰かが手で編集した瞬間にドリフトします。
+`syncytium diff` はファイルごとの実際の unified patch を表示し、`diff --check` は
+あらゆるドリフトや孤立ファイルで exit 1 を返します。これが CI で使える理由です。
 
 ```bash
-syncytium diff --check        # ドリフトがあればビルド失敗
-syncytium hook install        # またはローカルでコミットをブロック
+syncytium diff --check        # fail the build on drift
+syncytium hook install        # or block the commit locally
 ```
 
-`syncytium doctor` は11のヘルスチェック（ディレクトリ、設定、アダプタ、ルール、ADR、handoff、ブリッジファイル、ロック、git hook、CIゲート、lint）を実行し、各問題に実行可能な `fix:` を表示します。`lint` と `validate` は frontmatter/ADR schema/設定を検証し、`--fix` で機械的に直せるものを修復します。
+`syncytium doctor` は11個のヘルスチェック（ディレクトリ、設定、アダプター、ルール、
+ADR、handoff、ブリッジファイル、ロック、git hook、CI ゲート、lint）を実行し、
+すべての問題に対して実行可能な `fix:` ヒントを表示します。`lint` と `validate` は
+ルールの frontmatter、ADR スキーマ、設定をチェックし、`--fix` は機械的に修正可能な
+ものを直します。
 
-### 4. エージェント自身が操作できるMCPサーバー
+### 4. エージェント自身が操作できる MCP サーバー
 
-人間が毎回コマンドを打つ必要はありません。MCPサーバーは **24ツール**（`syncytium_get_context`、`syncytium_handoff`、`syncytium_sync`、`syncytium_diff`、`syncytium_lock_acquire` など）を公開します。すべての入力はzodで検証・クローズされ、各ツールは正直なMCP安全注釈を宣言し、サーバーはツール単位のレート制限をプロセス内で適用します。破壊的ツールは既定でdry-run、削除は復元可能なゴミ箱へ退避されます。
+人間が毎回コマンドを実行する代わりに、エージェントが操作できます。MCP サーバーは
+**24個のツール**（`syncytium_get_context`、`syncytium_handoff`、
+`syncytium_sync`、`syncytium_diff`、`syncytium_lock_acquire` など）を公開します。
+すべての入力は zod で検証・クローズされ、すべてのツールは正直な MCP 安全性アノテーションを宣言し、
+サーバーはツールごとのレート制限をプロセス内で強制します。破壊的ツールは
+デフォルトで dry-run であり、削除は復元可能なゴミ箱にアーカイブされます。
 
 ### 5. コンテキスト全体の3Dマップ
 
-`syncytium graph` はワークスペースのローカルWebGLコスモスを開きます。カテゴリ別に色分けされたルール、アダプタ、生成ファイル、handoff/ADRノードが表示され、ノードをクリックすると元のMarkdownを読めます。ディレクトリ対象は閲覧可能ノードになり、アダプタはディスク上の実状態に応じて `USED` / `EMPTY` を表示します。`127.0.0.1` にバインドし、非loopback Hostヘッダを拒否し、ルート内の秘密情報は提供しません。
+`syncytium graph` はワークスペースのローカル WebGL コスモスを開きます。カテゴリ別に
+色分けされたルール、アダプター、生成ファイル、handoff、ADR ノードが表示されます。
+ノードをクリックすると元の Markdown を読めます。ディレクトリターゲットは閲覧可能な
+ノードになり、アダプターは実際のディスク状態から `USED` または `EMPTY` を表示します。
+`127.0.0.1` にバインドし、非ループバックの `Host` ヘッダーを拒否し、ルート内の
+シークレットの提供を拒否します。
 
-## なぜ AGENTS.md だけでは不十分か？
+## なぜ AGENTS.md だけでは不十分なのか？
 
-AGENTS.md は使うべきです。*共有指示*の正しい標準であり、SyncytiumMD もそれを（他の全形式と一緒に）生成します。しかし標準ファイルだけでは次の問いに答えられません：
+AGENTS.md は使うべきです — それは*共有された指示*のための正しい標準であり、
+SyncytiumMD はそれ（および他のすべての形式）を生成します。しかし、標準ファイルだけでは
+次の問いに答えられません。
 
-- **今ワークスペースを持っているエージェントは誰？** Cursor と Claude Code が同じファイルを同時に編集すると、静かで高コストな衝突が起きます。
-- **前のエージェントは実際に何を終え、何を残した？**
-- **誰かが生成コピーを手編集して他を更新し忘れていない？**
+- **今この瞬間、どのエージェントがワークスペースを持っているのか？** Cursor と Claude Code が同じファイルを同時に編集すると、静かでコストの高い衝突が起きます。
+- **最後のエージェントは実際に何を終え、何を自分に残したのか？**
+- **誰かが生成されたコピーの1つを手で編集し、他を更新し忘れていないか？**
 
-SyncytiumMD はそれに答えるワークフロー層です：**handoffバトン**、**リース型ロック**、**CIドリフトゲート**。すべてローカルファースト、git管理、そしてエージェント自身が操作できるMCPツールとして公開されます。
+SyncytiumMD はこれらに答えるワークフロー層です。**ハンドオフバトン**、
+**リースベースのロック**、**CI ドリフトゲート** — すべてローカルファースト、すべて
+git で追跡され、エージェント自身が操作できるよう MCP ツールとしても公開されています。
 
-| 機能 | AGENTS.md のみ | SyncytiumMD |
+| 機能 | AGENTS.md 単体 | SyncytiumMD |
 |---|---|---|
-| ツール間の共有指示 | ✅（1ファイル） | ✅（各ツールのネイティブ形式を1ソースから） |
-| 監査履歴付きエージェント引き継ぎ | ❌ | ✅ |
-| リース型ワークスペースロック | ❌ | ✅ |
-| CIドリフトゲート（実diff、exit 1） | ❌ | ✅ |
-| エージェントが自分で使えるMCPサーバー | ❌ | ✅（zod検証済み24ツール） |
-| ルール/ADRの復元可能な削除 | ❌ | ✅（ゴミ箱 + 復元） |
+| ツール間での共有指示 | ✅（1ファイル、ツールごとのエージェントが再読込） | ✅（1つのソースから各ツールのネイティブ形式へ） |
+| 監査証跡付きエージェントハンドオフ | ❌ | ✅ |
+| リースベースのワークスペースロック | ❌ | ✅ |
+| CI ドリフトゲート（実際の unified diff、exit 1） | ❌ | ✅ |
+| エージェントが自分で使える MCP サーバー | ❌ | ✅（24個の zod 検証済みツール） |
+| ルール/ADR の復元可能な削除 | ❌ | ✅（ゴミ箱 + 復元） |
 | コンテキスト全体の3Dナレッジグラフ | ❌ | ✅ |
 | 既存設定の逆インポート | ❌ | ✅ |
 
-## Rulesync / Ruler / conforme との違い
+## Rulesync、Ruler、conforme と何が違うのか？
 
-これらは優れた**ルールコンパイラ**です（1ソース→多ツール設定）。SyncytiumMD も設定を生成しますが、賭ける点が違います。**難しいマルチエージェント問題は指示の*整形*ではなく、指示を読むエージェントの*調整*です。** 監査付きhandoff、更新可能なリース、正規コンテキストを操作するMCPサーバー、ワークスペース全体の3Dビューを1つのCLIで提供するものは他にありません。必要なのがツール対応数だけならそれらを使ってください。`syncytium import` で取り込めます。
+これらのツール（および同種のツール）は優れた**ルールコンパイラ**です。1つのソースから
+多数のツール設定を生成します。SyncytiumMD も設定を生成します — しかし賭けている点が
+異なります。**マルチエージェントの難しい問題は、指示を*整形*することではなく、
+それを読むエージェントを*調整*することです。** この領域で、監査付きハンドオフバトン、
+エージェントが更新できるワークスペースリース、正規コンテキスト自体を操作する MCP サーバー、
+そしてワークスペースコンテキスト全体の3Dビューを1つの CLI で提供しているのは他にありません。
+Rulesync は66のツールターゲットを持ち協調機能はありません。SyncytiumMD は11のアダプターと、
+既存ツールが省いている協調機能を持ちます。ツールカバレッジだけが必要ならそれらを使ってください
+— そして `syncytium import` はそれらが生成したものも喜んで取り込みます。
 
 ## クイックスタート
 
 ```bash
-# `-p syncytium-md` でこのパッケージの `syncytium` バイナリを実行
-npx -y -p syncytium-md syncytium init          # .syncytium/ を作成（スタック自動検出）
-npx -y -p syncytium-md syncytium sync          # すべてのブリッジファイルを生成
-npx -y -p syncytium-md syncytium graph         # 3Dナレッジグラフを開く
+# `-p syncytium-md` makes npx run this package's `syncytium` binary
+npx -y -p syncytium-md syncytium init          # scaffold .syncytium/ (stack auto-detected)
+npx -y -p syncytium-md syncytium sync          # generate every bridge file
+npx -y -p syncytium-md syncytium graph         # open the 3D knowledge graph
 
-# または一度インストール
+# or install once and drop the prefix
 npm install -g syncytium-md
 syncytium init && syncytium sync
 ```
@@ -154,58 +213,58 @@ syncytium init && syncytium sync
 
 ## 対応環境
 
-| 対象 | 対応 |
+| 対象 | サポート内容 |
 |---|---|
-| **組み込みアダプタ (11)** | Cursor · Claude Code · GitHub Copilot · Cline / Roo Code · Antigravity (Gemini) · Windsurf · Trae · OpenCode · Amazon Kiro · AGENTS.md（Codex と任意のAGENTS.mdツール） · GEMINI.md |
-| **その他のツール** | `syncytium.config.json` の[カスタムアダプタ](#カスタムアダプタ)（コード不要）— 例: Zed, Aider, Continue |
-| **MCPクライアント** | 任意のstdio MCPクライアント：Claude Code, Cursor, VS Code Copilot, Cline, OpenCode, Windsurf… |
-| **プラットフォーム** | Windows, macOS, Linux。CIはUbuntu上のNode 22/24で検証 |
-| **ライブラリとして** | TypeScript / JavaScript (ESM): `import { SyncytiumEngine } from 'syncytium-md'` |
+| **組み込みアダプター（11）** | Cursor · Claude Code · GitHub Copilot · Cline / Roo Code · Antigravity (Gemini) · Windsurf · Trae · OpenCode · Amazon Kiro · AGENTS.md（Codex および任意の AGENTS.md ツール） · GEMINI.md |
+| **その他の任意のツール** | `syncytium.config.json` 内の[カスタムアダプター](#カスタムアダプター)（コード不要） — 例: Zed、Aider、Continue |
+| **MCP クライアント** | 任意の stdio MCP クライアント: Claude Code、Cursor、VS Code Copilot、Cline、OpenCode、Windsurf… |
+| **プラットフォーム** | Windows、macOS、Linux。CI は Node 22 と 24 の Ubuntu で検証 |
+| **ライブラリとして** | TypeScript / JavaScript（ESM）: `import { SyncytiumEngine } from 'syncytium-md'` |
 
 ## 得られるもの
 
 | | |
 |---|---|
-| **11個の組み込みアダプタ** | Cursor, Claude Code, GitHub Copilot, Cline/Roo, Antigravity, Windsurf, Trae, OpenCode, Amazon Kiro, **AGENTS.md**, **GEMINI.md** |
-| **スタック別テンプレート** | TypeScript, JavaScript, Python, Go, **Rust**, Java, Kotlin, PHP, Ruby, .NET, Swift, Elixir, generic |
-| **マルチエージェント安全性** | heartbeat付きリースロック、handoffバトン、100件監査履歴。ロックは `handoff` を直接拒否し、`enforceLock: true` で `sync` も拒否（既定は警告） |
-| **ドリフト検出** | 実diff、孤児検出、CIで本当に非ゼロ終了する `--check` |
-| **ライブ3Dグラフ** | WebGLナレッジコスモス、Vaultエクスプローラ、Markdownリーダー（`127.0.0.1` バインド） |
-| **MCPサーバー** | zod検証済み24ツール、正直な安全注釈、レート制限、復元可能な削除 |
-| **CI + git hooks** | `syncytium ci` と `syncytium hook install` はゼロドリフトを強制 |
-| **どこでも `--json`** | すべてのコマンドが機械可読JSONを出力 |
+| **11個の組み込みアダプター** | Cursor、Claude Code、GitHub Copilot、Cline/Roo、Antigravity、Windsurf、Trae、OpenCode、Amazon Kiro、**AGENTS.md**、**GEMINI.md** |
+| **スタック対応スターター** | TypeScript、JavaScript、Python、Go、**Rust**、Java、Kotlin、PHP、Ruby、.NET、Swift、Elixir、generic |
+| **マルチエージェント安全性** | heartbeat 付きのリースベースワークスペースロック、ハンドオフバトン、100件の監査証跡。ロックは `handoff` を完全にブロックし、`enforceLock: true` を設定すると `sync` もブロックします（デフォルトは助言的な警告 — [強制の範囲](#ロックは実際にどこまで強制されるのか) を参照） |
+| **ドリフト検出** | 実際の unified diff、孤立ファイル検出、実際に非ゼロ終了する `--check` フラグ |
+| **ライブ3Dグラフ** | WebGL ナレッジコスモス、vault エクスプローラー、Markdown ドキュメントリーダー — `127.0.0.1` にバインド |
+| **MCP サーバー** | zod 検証済み入力、正直な安全性アノテーション、組み込みレート制限、復元可能な削除を備えた24ツール |
+| **CI + git hooks** | `syncytium ci` と `syncytium hook install` はどちらもドリフトゼロをゲートにします |
+| **どこでも `--json`** | すべてのコマンドがエージェントと CI 向けの機械可読出力を返します |
 
 ## コマンド
 
-`syncytium --help` で一覧を表示。
+完全な一覧は `syncytium --help` を実行してください。
 
 ### コンテキスト
 
-| コマンド | 説明 |
+| コマンド | 何をするか |
 |---|---|
-| `init [name]` | `.syncytium/` を作成。`--template <stack>`, `--force` |
-| `sync` | ブリッジファイルを再生成。`-t/--target`, `--no-prune`, `-f/--force` |
-| `watch` | 変更時に自動sync。`-a/--agent` でロック保持/更新 |
-| `diff` | 実パッチでドリフト表示。**`--check`** はCIでexit 1、`--full` で完全hunk |
-| `doctor` | 実行可能な `fix:` 付き11ヘルスチェック。`--strict` |
-| `lint` | ルール/frontmatter/ADR schemaを検証。`--fix` |
-| `validate` | 設定とルールをschema検証。`--fix` |
-| `clean` | バナー付きファイルのみ削除。`--dry-run` |
-| `export` | 貼り付け可能なMarkdownバンドル。`--html`, `--max-rule-chars` |
-| `import` | 既存 `CLAUDE.md` / `.cursorrules` などを `.syncytium/` へ。`--dry-run` |
-| `adapters` | 登録済みアダプタ一覧 |
-| `status` | プロジェクト + handoff + lock の要約 |
+| `init [name]` | `.syncytium/` をスキャフォールドします。`--template <stack>`、`--force` |
+| `sync` | すべてのブリッジファイルを再生成します。`-t/--target`、`--no-prune`、`-f/--force` |
+| `watch` | 変更のたびに自動同期します。`-a/--agent` はロックも保持・更新します |
+| `diff` | 実際のパッチ付きでドリフトを表示します。**`--check`** は CI で exit 1、`--full` は完全な hunk を表示 |
+| `doctor` | 11個のヘルスチェック。各問題に実行可能な `fix:` ヒント付き。`--strict` |
+| `lint` | ルール、frontmatter、ADR スキーマを検証します。`--fix` は kebab-case と不足タイトルを修復 |
+| `validate` | `syncytium.config.json` とすべてのルールをスキーマに対して検証します。`--fix` |
+| `clean` | バナー付きファイルだけを削除します。`--dry-run` |
+| `export` | どこにでも貼り付けられる1つのポータブル Markdown バンドル。`--html`、`--max-rule-chars` |
+| `import` | 既存の `CLAUDE.md`、`.cursorrules` などを `.syncytium/` へ逆移行します。`--dry-run` |
+| `adapters` | 登録済みのすべてのアダプターとターゲットを一覧表示します |
+| `status` | プロジェクト + handoff + lock の1画面サマリー |
 
-### ルールと決定
+### ルールと決定事項
 
 ```bash
-syncytium rules [query]                       # カタログ検索
-syncytium rule add --title "..." --body "..." # 正規ルール追加
-syncytium rule show <id>                      # 1件表示
-syncytium rule update <id> --body-file x.md   # 編集
-syncytium rule remove <id>                    # 削除 + 生成ファイル整理
+syncytium rules [query]                       # search the catalog
+syncytium rule add --title "..." --body "..." # add a canonical rule
+syncytium rule show <id>                      # inspect one
+syncytium rule update <id> --body-file x.md   # edit in place
+syncytium rule remove <id>                    # delete + prune generated files
 
-syncytium adr list                            # アーキテクチャ決定
+syncytium adr list                            # architectural decisions
 syncytium adr add --title "..." --context "..." \
                   --decision "..." --consequences "..."
 syncytium adr show ADR-006
@@ -216,52 +275,72 @@ syncytium adr remove ADR-006
 
 ```bash
 syncytium lock acquire --agent "Cursor" --goal "Refactor auth"
-syncytium lock heartbeat --agent "Cursor"    # リース延長
+syncytium lock heartbeat --agent "Cursor"    # extend the lease
 syncytium lock status
 syncytium lock release --agent "Cursor"
 
-syncytium handoff -i                          # 対話ウィザード
+syncytium handoff -i                          # interactive wizard
 syncytium handoff --from "Cursor" --to "Claude" \
   -s ready_for_review -g "Ship v1" -d "…" -t "…"
-syncytium log -n 20                           # バトン監査履歴
+syncytium log -n 20                           # baton audit trail
 ```
 
-### ロックは実際にどこまで強制するか？
+### ロックは実際にどこまで強制されるのか？
 
-正確に言うと：
+「エージェントを調整する」と「エージェントを止める」は同じ主張ではないため、正確に示します。
 
-| コマンド | 他エージェントがリース保持中 |
+| コマンド | 他の誰かがリースを保持している場合 |
 |---|---|
-| `lock acquire` | **拒否, exit 1**（`--force` で上書き） |
-| `handoff` | **拒否, exit 1** — 解放してからバトンを渡す |
-| `sync` | 既定は警告；`"enforceLock": true` で **拒否, exit 1** |
-| `watch` / その他 | 警告；リースは助言的 |
+| `lock acquire` | **拒否、exit 1**（`--force` で上書き） |
+| `handoff` | **拒否、exit 1** — 解放してからバトンを渡す |
+| `sync` | デフォルトで警告。`"enforceLock": true` で **拒否、exit 1** |
+| `watch` / その他 | 警告。それらに対してリースは助言的 |
 
-`enforceLock` は**意図的に既定オフ**です。クラッシュしたエージェントがワークスペースを凍結してはいけないため、リースは期限切れになり（既定30分）、期限切れリースは奪取可能です。ロックはopt-inのエージェントを調整しますが、**サンドボックスではありません**。
+`enforceLock` は **意図的にデフォルトでオフ** です。クラッシュしたエージェントが
+ワークスペースを凍結させてはならないため、リースは期限切れになり（デフォルト30分）、
+期限切れのリースは奪取可能です。すべての書き込みをデフォルトで強制ブロックすると、
+1つの衝突が、人間の介入が必要なデッドロックに置き換わるだけです。ロックは
+オプトインしたエージェントを調整します — それは **サンドボックスではなく**、
+リースを無視する（または `--force` を実行する）エージェントによるファイル編集を
+物理的に防ぐものではありません。Git とレビュープロセスが本当の最後の砦です。
 
 ### ガード
 
 ```bash
-syncytium hook install      # ドリフト時にコミットをブロック
-syncytium hook install --auto-sync   # または毎コミットで再同期
-syncytium ci                # .github/workflows/syncytium.yml ドリフトゲート
-syncytium ci --force        # 既存workflowを再生成
+syncytium hook install      # block commits on drift
+syncytium hook install --auto-sync   # or just re-sync on every commit
+syncytium ci                # .github/workflows/syncytium.yml drift gate
+syncytium ci --force        # regenerate an existing workflow
 ```
 
-GitHub Actions では `syncytium diff --check --format=github` がドリフトした各ファイルにクリック可能な注釈を出します（`syncytium ci` が入れるworkflowはこの形式を使用）。機械可読出力には `--format=json` を使います。
+GitHub Actions では、`syncytium diff --check --format=github` がドリフトした各ファイルに
+クリック可能なアノテーションを出力します（`syncytium ci` がインストールするワークフローは
+この形式を使用します）。機械可読な出力には `--format=json` を使ってください。
 
 ### ナレッジグラフ
 
 ```bash
-syncytium graph                        # 3D WebGLコスモス + Vaultエクスプローラ
-syncytium graph --category ide         # IDEアダプタだけ表示
-syncytium graph --compact              # ファイル/タグノードを隠す
+syncytium graph                        # 3D WebGL cosmos + vault explorer
+syncytium graph --category ide         # isolate IDE adapters
+syncytium graph --compact              # hide file and tag nodes
 syncytium graph --no-open --port 4000
 ```
 
-![SyncytiumMD 3Dナレッジグラフ](./docs/assets/graph.png)
+![SyncytiumMD 3D ナレッジグラフ](../assets/graph.png)
 
-サーバーは `127.0.0.1` にバインドし、非loopback Hostヘッダを拒否します（DNS rebinding防御）。`.env*`、`*.pem`、`*.key`、`.git/**` などの秘密情報は提供しません。
+*生成されたプロジェクトに対する実際の `syncytium graph` コスモス。カテゴリ別に色分けされた
+ルールノード、アダプター、生成ファイル、handoff、ADR ノード — 任意のノードをクリックすると
+元の Markdown が開きます。*
+
+サーバーは `127.0.0.1` にバインドし、非ループバックの `Host` ヘッダーを拒否します
+（DNS リバインディング対策）。`.env*`、`*.pem`、`*.key`、`.git/**` などの
+ルート内シークレットの提供も拒否します。
+
+3D ギャラクシー内のツールをクリックすると、それが生成する**実際の Markdown ファイル**が
+開きます。`.cursor/rules/` のようなディレクトリターゲットは、その `.mdc` ルールを一覧する
+ディレクトリノードになり、各ファイルはドキュメントパネルで開かれ、3D 上でハイライトされます。
+アダプターは、ターゲットがディスク上に存在するかどうかに応じて `USED` または `EMPTY` と
+マークされます。
 
 ### MCP
 
@@ -280,24 +359,57 @@ syncytium graph --no-open --port 4000
 }
 ```
 
-またはCLI導入済みなら `syncytium mcp`。サーバーは24ツールを公開します（`syncytium_get_context`、`syncytium_handoff`、`syncytium_create_rule`、`syncytium_update_rule`、`syncytium_remove_rule`、`syncytium_record_decision`、`syncytium_sync`、`syncytium_diff`、`syncytium_doctor`、`syncytium_validate`、`syncytium_validate_fix`、`syncytium_lock_acquire/release/renew/status`、`syncytium_get_graph`、`syncytium_list_trash`、`syncytium_restore` など）。
+ハードニングに関する注意: `@latest` ではなく正確なパッケージバージョンを固定し、
+`npx` 経由で起動する際は `--ignore-scripts` を渡し、ワークスペースで実際に必要な
+MCP コネクタは3〜5個だけに保ち、短命で読み取り専用の認証情報はコマンド引数ではなく
+`env` ブロック経由で渡してください。
+
+CLI をすでにインストール済みなら `syncytium mcp` でも構いません。サーバーは
+`syncytium_get_context`、`syncytium_handoff`、
+`syncytium_create_rule`、`syncytium_update_rule`、`syncytium_remove_rule`、
+`syncytium_record_decision`、`syncytium_sync`、`syncytium_diff`、
+`syncytium_doctor`、`syncytium_validate`、`syncytium_validate_fix`、
+`syncytium_lock_acquire/release/renew/status`、`syncytium_get_graph`、
+`syncytium_list_trash`、`syncytium_restore` などを含む24ツールを公開します。
+すべての入力は zod で検証され、`additionalProperties: false` でクローズされます。
+すべてのプロパティはドキュメント化されており、すべての安定した読み取りツールは
+`outputSchema` を宣言し、一致する `structuredContent` を返します。
+
+**組み込み MCP 安全性。** すべてのツールは MCP の `readOnlyHint`、
+`destructiveHint`、`idempotentHint`、`openWorldHint` アノテーションを宣言し、
+サーバーはツールごとのスライディングウィンドウ方式レート制限（例: 破壊的呼び出しは
+1分あたり5回）を強制します。破壊的ツールはデフォルトで `dryRun: true` です。
+削除には `dryRun: false` **かつ** `confirm: true` が必要です。ルールと ADR は
+削除前に `.syncytium/memory/trash/` 配下へアーカイブされるため、
+`syncytium_restore` で操作を取り消せます。`syncytium_doctor` は厳密に読み取り専用です。
+これらの制限はサーバー側で強制されるため、クライアントがアノテーションを無視しても有効です。
+
+**MCP Registry。** リポジトリルートには、npm パッケージ、stdio トランスポート、
+`mcp` 起動引数を記述する `server.json` マニフェスト（公式
+`registry.modelcontextprotocol.io` 形式）があります。
+`discoverability` ワークフローは `llms.txt` と `llms-full.txt` を再生成し、
+マニフェストをパッケージ（`mcpName` を含む）に対して検証し、GitHub OIDC で公開します
+— 保存されたシークレットも手動手順も不要です。ユニットテストがマニフェストの
+バージョンを `package.json` に固定しているため、レジストリが古いメタデータを
+広告することはありません。
 
 ## `.syncytiumignore`
 
-生成ターゲットを `sync` と `diff` の両方から除外します。`**`、`?`、ディレクトリ専用パターン、`!` 否定を含む完全なgitignore構文をサポートします。
+生成ターゲットを `sync` と `diff` の両方から除外します。`**`、`?`、ディレクトリ専用
+パターン、`!` による否定を含む、完全な gitignore 構文をサポートします。
 
 ```
-# これらのツールは管理しない
+# Don't manage these tools
 .cursorrules
 .github/instructions/
 
-# ただしこれは管理する
+# Except this one
 !.github/instructions/keep.md
 ```
 
-## カスタムアダプタ
+## カスタムアダプター
 
-`syncytium.config.json` で任意のツールを宣言できます（コード不要）：
+任意のツールを `syncytium.config.json` で宣言できます — コードは不要です。
 
 ```jsonc
 {
@@ -327,20 +439,32 @@ const graph = await engine.getKnowledgeGraph({ category: 'ide' });
 
 ## FAQ
 
-**ロックは他エージェントのファイル編集を物理的に止めますか？**
-いいえ。意図的です。opt-inしたエージェントを調整します。`lock acquire` と `handoff` は他者が保持中なら拒否、`sync` は `enforceLock: true` で拒否できますが、無視するエージェントは止められません。
+**ロックは他のエージェントが自分のファイルを編集するのを止めますか？**
+いいえ、それは意図的です。ロックはオプトインしたエージェントを調整します。`lock acquire` と
+`handoff` は他の誰かがリースを保持している間は拒否され、`sync` は
+`enforceLock: true` で拒否するようにでき、リースを無視する（または `--force` を実行する）
+エージェントは物理的にブロックされません。正直なスコープは
+[ロックは実際にどこまで強制されるのか？](#ロックは実際にどこまで強制されるのか) にあります。
 
-**コードはどこかへ送信されますか？**
-いいえ。テレメトリもクラウドサービスもありません。コンテキストはリポジトリ内にあり、UIサーバーは `127.0.0.1` にバインドされます。
+**SyncytiumMD は私のコードをどこかに送信しますか？**
+いいえ。テレメトリもクラウドサービスもありません。コンテキストはあなたのリポジトリにあり、
+UI サーバーは `127.0.0.1` にバインドします。ネットワークアクセスは、1回限りの npm
+インストール（および3Dグラフ用にブラウザが CDN から Three.js を読み込むこと）だけです。
 
-**すでに `CLAUDE.md` / `.cursorrules` がある場合は？**
-`syncytium import` で `.syncytium/` に取り込み、`sync` で全形式に再生成できます。
+**すでに `CLAUDE.md` / `.cursorrules` があります。最初からやり直す必要がありますか？**
+いいえ。`syncytium import` がそれらを `.syncytium/` へ逆移行し、その後 `sync` が
+すべての形式で書き戻します。
 
-**未対応ツールでも使えますか？**
-はい。`syncytium.config.json` にカスタムアダプタを追加してください。
+**サポートされていないツールでも使えますか？**
+はい。`syncytium.config.json` にカスタムアダプター（id、ターゲットファイル、任意の
+ヘッダー）を追加すれば、組み込みと同じように生成されます。
 
-**オフラインで動きますか？**
-はい（インストール後）。
+**これは AGENTS.md に余計な手順を足しただけですか？**
+AGENTS.md は出力の1つです。追加されているのはその周囲のワークフローです。ハンドオフ
+バトン、ワークスペースリース、ドリフトゲート、MCP サーバー、グラフです。
+
+**オフラインで動作しますか？**
+はい。インストール後は動作します。
 
 ## 開発
 
@@ -349,15 +473,38 @@ npm install
 npm run verify      # typecheck -> build -> test (Node 20+)
 ```
 
-**色。** ターミナル出力は `picocolors` を使用し、標準の [`NO_COLOR`](https://no-color.org/) と `FORCE_COLOR` 環境変数を尊重します。
+**色。** ターミナル出力は `picocolors` を使用し、標準の [`NO_COLOR`](https://no-color.org/) と `FORCE_COLOR` 環境変数を尊重します。CI やスクリプトですべての ANSI カラーシーケンスを除去するには `NO_COLOR=1` を設定し、パイプ時にカラー出力を強制するには（`NO_COLOR` が未設定の状態で）`FORCE_COLOR=1` を設定してください。
+
+デモアセットは再現可能で、**実際の** CLI を記録します — 何もモックされていません。
+
+- `npm run demo` — 機能ツアー（init → sync → handoff → drift gate）とライブ3Dグラフ
+- `npm run demo:collision` — この README 冒頭の2エージェント衝突デモ
+
+どちらも各ステップの終了コードを検証するため、リースやドリフトゲートの回帰が起きると、
+見た目の良い GIF を静かに作る代わりに記録が失敗します。
+ffmpeg + ローカル Chromium が必要です。各スクリプトのヘッダーコメントを参照してください。
+
+[CONTRIBUTING.md](../../CONTRIBUTING.md) と
+[`.syncytium/architecture.md`](../../.syncytium/architecture.md) を参照してください。
 
 ## ストーリー
 
-このプロジェクトは、予算ゼロで YouTube Music アプリに取り組んでいたときに生まれました。単一作者・低リソースの環境で異なるAIツールを行き来する中、同じルールを各ツールへコピーし続けるのは持続不可能でした。友人の `memory.md` のアイデアから、ルールを `.syncytium/` に一度だけ置き、各ツール形式へトランスパイルするという単一共有メモリ層の発想が生まれました。
+このプロジェクトは、予算ゼロで YouTube Music アプリに取り組んでいたときに生まれました。
+単一著者・低リソースの環境で異なる AI ツールを切り替えて使う中で、同じルールを各ツールに
+コピーし続けるのは持続不可能でした。友人の `memory.md` のアイデアが、単一の共有メモリ層へと
+発展しました。ルールを `.syncytium/` に一度だけ保持し、各ツール固有の形式へトランスパイルする、
+という形です。
 
-## ⭐ 1つの衝突を防げたら
+SyncytiumMD はその必要から成長しました。1つのソース、マルチエージェント協調のための
+ハンドオフバトンとロック、そしてドリフト時に CI を止める `diff --check` です。
 
-SyncytiumMD がエージェント間の静かな衝突や、ツール間で同じルールをコピペする時間を減らせたなら、スターが他の開発者の発見につながります。Issue / Discussion も歓迎です。
+## ⭐ もしこれが1回の衝突を防いだなら
+
+SyncytiumMD が2つのエージェント間の静かな衝突を防いだなら — あるいはツール間で同じ
+ルールをコピー&ペーストする1時間を節約したなら — スターが他の開発者の発見を助けます。
+アイデア、バグ、アダプターの要望は
+[Issues](https://github.com/mrcbrbn5361/SyncytiumMD/issues) と
+[Discussions](https://github.com/mrcbrbn5361/SyncytiumMD/discussions) で歓迎します。
 
 ## ライセンス
 

@@ -1,26 +1,23 @@
 <div align="center">
-
 # 🧬 SyncytiumMD
-
 **Tek bağlam. Her AI kodlama aracı. Koordine ajanlar. Sıfır sapma.**
-
 *AGENTS.md talimat standardıdır. SyncytiumMD onun etrafındaki iş akışı
 altyapısıdır.*
-
 [![npm](https://img.shields.io/npm/v/syncytium-md)](https://www.npmjs.com/package/syncytium-md)
 [![CI](https://github.com/mrcbrbn5361/SyncytiumMD/actions/workflows/syncytium.yml/badge.svg)](https://github.com/mrcbrbn5361/SyncytiumMD/actions/workflows/syncytium.yml)
 [![MCP Registry](https://img.shields.io/badge/MCP-Registry-active-7c3aed)](https://registry.modelcontextprotocol.io/)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-5FA04E)](https://nodejs.org)
-[![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
-
+[![License](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](../../CONTRIBUTING.md)
 [English](../../README.md) · [简体中文](./README.zh.md) · [Türkçe](./README.tr.md) · [Español](./README.es.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [हिन्दी](./README.hi.md) · [Deutsch](./README.de.md) · [Français](./README.fr.md) · [Português](./README.pt.md) · [Русский](./README.ru.md)
+
+> Not: Bu çeviri AI tarafından hazırlanmış bir taslaktır. Ana dili Türkçe olan katkıcıların gözden geçirmesi memnuniyetle karşılanır.
 
 </div>
 
 ---
 
-![İki ajan çarpışıyor; kiralama ikinci reddediyor](./docs/assets/collision.gif)
+![İki ajan çarpışıyor; kiralama ikinci reddediyor](../assets/collision.gif)
 
 *Bu aracın var olduğu gerçek arıza durumu: Cursor çalışma alanını tutuyor, Claude
 Code istiyor ve aynı dosyaları sessizce düzenlemek yerine **`🚫` + exit 1**
@@ -30,7 +27,7 @@ alıyor. Sonra kirayı kimin tuttuğunu okuyor, sopayı bekliyor ve gerçek
 <details>
 <summary>Tam özellik turunu gör (init → sync → handoff → sapma kapısı)</summary>
 
-![SyncytiumMD uygulamada](./docs/assets/demo.gif)
+![SyncytiumMD uygulamada](../assets/demo.gif)
 
 *Tek `init` ile `.syncytium/` oluşur, `sync` her aracın köprü dosyalarını
 üretir, `handoff` sopayı devreder ve `diff --check` üretilen bir dosya kaynaktan
@@ -327,7 +324,7 @@ syncytium graph --compact              # dosya ve etiket düğümlerini gizle
 syncytium graph --no-open --port 4000
 ```
 
-![SyncytiumMD 3D bilgi grafiği](./docs/assets/graph.png)
+![SyncytiumMD 3D bilgi grafiği](../assets/graph.png)
 
 *Üretilmiş bir projeye ait gerçek `syncytium graph` kozmosu: kategoriye göre
 renklendirilmiş kural düğümleri, adaptörler, üretilen dosyalar, handoff ve ADR
@@ -485,8 +482,8 @@ sahte değildir:
 gerileme olursa kayıt, daha güzel görünen bir GIF üretmek yerine patlar.
 ffmpeg + yerel Chromium gerekir; her betiğin başındaki yoruma bak.
 
-Bkz: [CONTRIBUTING.md](./CONTRIBUTING.md) ve
-[`.syncytium/architecture.md`](./.syncytium/architecture.md).
+Bkz: [CONTRIBUTING.md](../../CONTRIBUTING.md) ve
+[`.syncytium/architecture.md`](../../.syncytium/architecture.md).
 
 ## Hikaye
 
