@@ -1,6 +1,7 @@
 <div align="center">
 
 # 🧬 SyncytiumMD
+
 **Un seul contexte. Tous les outils de codage IA. Des agents coordonnés. Zéro dérive.**
 *AGENTS.md est le standard d'instructions. SyncytiumMD est l'infrastructure
 de workflow qui l'entoure.*
@@ -29,12 +30,14 @@ CI dès qu'un fichier généré s'écarte de la source de vérité.*
 ---
 
 ## Le problème
+
 Vous utilisez **Cursor** au travail, **Claude Code** dans le terminal,
 **Copilot** dans les pull requests, et trois agents CLI en CI. Chacun veut son
 propre fichier d'instructions. Vous maintenez donc quatre copies des mêmes
 règles, elles dérivent, et aucun agent ne sait ce que les autres ont fait hier.
 
 ## L'idée
+
 Conservez les règles **une seule fois**, dans `.syncytium/`, et *transpilez*-les
 dans le format natif de chaque outil.
 
@@ -58,10 +61,12 @@ Chaque fichier généré porte une bannière indiquant sa provenance, et
 règles écrites à la main ne sont jamais touchées.
 
 ## Ce que ça fait réellement
+
 Cinq capacités en une seule CLI. Adoptez-les une par une ; chacune fonctionne
 seule.
 
 ### 1. Un contexte canonique unique, transpilé dans chaque outil
+
 `.syncytium/` est le seul endroit que vous modifiez :
 | Fichier | Ce qu'il contient |
 |---|---|
@@ -89,6 +94,7 @@ lit le même texte.
   [Adaptateurs personnalisés](#adaptateurs-personnalisés)).
 
 ### 2. Coordination multi-agents : le relais et le bail
+
 Deux mécanismes répondent à « qui travaille en ce moment, et où en est-il resté » :
 - **Relais de handoff** — `syncytium handoff` enregistre l'objectif, le travail
   terminé, les tâches en attente, les fichiers touchés et les notes, propage
@@ -107,6 +113,7 @@ refuse avec `enforceLock: true`. Le bail coordonne les agents qui y participent 
 ce n'est pas un bac à sable.
 
 ### 3. Une barrière anti-dérive qui peut réellement échouer
+
 Les copies générées dérivent dès que quelqu'un en modifie une à la main.
 `syncytium diff` affiche de vrais patchs unifiés par fichier, et `diff --check`
 sort avec le code 1 en cas de dérive ou d'orphelin, ce qui le rend utilisable
@@ -133,6 +140,7 @@ processus. Les outils destructifs sont en dry-run par défaut et les suppression
 sont archivées dans une corbeille depuis laquelle vous pouvez restaurer.
 
 ### 5. Une carte 3D de tout le contexte
+
 `syncytium graph` ouvre un cosmos WebGL local de votre espace de travail : règles
 colorées par catégorie, adaptateurs, fichiers générés, nœuds de handoff et d'ADR.
 Cliquez sur un nœud pour lire le Markdown sous-jacent ; les cibles de type
@@ -311,15 +319,12 @@ syncytium graph --no-open --port 4000
 ```
 
 ![Graphe de connaissances 3D SyncytiumMD](../assets/graph.png)
-
 *Le vrai cosmos `syncytium graph` pour un projet généré : nœuds de règles
 colorés par catégorie, adaptateurs, fichiers générés, nœuds de handoff et d'ADR
 — cliquez sur n'importe quel nœud pour ouvrir le Markdown sous-jacent.*
-
 Le serveur se lie à `127.0.0.1` et rejette les en-têtes `Host` non loopback
 (garde anti-rebinding DNS). Il refuse de servir `.env*`, `*.pem`, `*.key`,
 `.git/**` et autres secrets à la racine.
-
 Cliquer sur un outil dans la galaxie 3D ouvre les **fichiers Markdown réels**
 qu'il génère : les cibles de type répertoire comme `.cursor/rules/` deviennent
 des nœuds de répertoire qui listent leurs règles `.mdc`, chaque fichier s'ouvre
@@ -348,7 +353,6 @@ Notes de durcissement : épinglez la version exacte du paquet au lieu de
 les 3 à 5 connecteurs MCP dont un espace de travail a réellement besoin, et
 passez tout identifiant éphémère en lecture seule via le bloc `env` plutôt que
 par les arguments de commande.
-
 Ou `syncytium mcp` si vous avez déjà la CLI installée. Le serveur expose
 24 outils, dont `syncytium_get_context`, `syncytium_handoff`,
 `syncytium_create_rule`, `syncytium_update_rule`, `syncytium_remove_rule`,
@@ -359,7 +363,6 @@ Ou `syncytium mcp` si vous avez déjà la CLI installée. Le serveur expose
 Chaque entrée est validée par zod et fermée avec `additionalProperties: false` ;
 chaque propriété est documentée ; chaque outil de lecture stable déclare un
 `outputSchema` et renvoie un `structuredContent` correspondant.
-
 **Sécurité MCP intégrée.** Chaque outil annonce les annotations MCP
 `readOnlyHint`, `destructiveHint`, `idempotentHint` et `openWorldHint`, et le
 serveur applique une limite de débit par fenêtre glissante et par outil (par
@@ -370,7 +373,6 @@ exemple 5 appels destructifs par minute). Les outils destructifs sont en
 puisse annuler l'opération. `syncytium_doctor` est strictement en lecture seule.
 Ces limites sont appliquées côté serveur, elles tiennent donc même lorsqu'un
 client ignore les annotations.
-
 **Registre MCP.** La racine du dépôt contient un manifeste `server.json` (format
 officiel `registry.modelcontextprotocol.io`) décrivant le paquet npm, le
 transport stdio et l'argument de lancement `mcp`. Le workflow
@@ -433,13 +435,11 @@ Non, et c'est délibéré. Il coordonne les agents qui y participent :
 qui ignore le bail (ou lance `--force`) n'est pas physiquement bloqué. Le
 périmètre honnête est dans
 [Dans quelle mesure le verrou s'applique-t-il réellement ?](#dans-quelle-mesure-le-verrou-sapplique-t-il-réellement).
-
 **SyncytiumMD envoie-t-il mon code quelque part ?**
 Non. Il n'y a pas de télémétrie ni de service cloud ; le contexte vit dans votre
 dépôt et le serveur UI se lie à `127.0.0.1`. L'accès réseau se limite à
 l'installation npm unique (et au chargement par le navigateur de Three.js depuis
 un CDN pour le graphe 3D).
-
 **J'ai déjà `CLAUDE.md` / `.cursorrules`. Dois-je recommencer à zéro ?**
 Non. `syncytium import` les migre à l'envers vers `.syncytium/`, puis `sync` les
 réécrit dans tous les formats.

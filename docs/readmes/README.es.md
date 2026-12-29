@@ -1,6 +1,7 @@
 <div align="center">
 
 # 🧬 SyncytiumMD
+
 **Un solo contexto. Cada herramienta de IA para programar. Agentes coordinados. Cero deriva.**
 *AGENTS.md es el estándar de instrucciones. SyncytiumMD es la infraestructura
 de flujo de trabajo que lo rodea.*
@@ -29,6 +30,7 @@ un archivo generado se desvía de la fuente de verdad.*
 ---
 
 ## El problema
+
 Usas **Cursor** en el trabajo, **Claude Code** en la terminal, **Copilot** en
 los pull requests y tres agentes CLI en CI. Cada uno quiere su propio archivo de
 instrucciones. Así que mantienes cuatro copias de las mismas reglas, se
@@ -100,7 +102,6 @@ Dos mecanismos responden "quién está trabajando ahora mismo y dónde lo dejó"
   `heartbeat`, recuperable cuando expira). `lock status` muestra quién lo tiene,
   en qué host/PID y cuándo expira. Los leases expirados nunca congelan un
   espacio de trabajo.
-
 Qué tanto lo aplica cada comando está documentado con precisión en
 [¿Cuánto impone realmente el lock?](#cuánto-impone-realmente-el-lock) —
 `lock acquire` y `handoff` rechazan con exit 1, `sync` avisa por defecto y
@@ -149,12 +150,10 @@ cabeceras `Host` no loopback y se niega a servir secretos dentro de la raíz.
 Deberías usar AGENTS.md — es el estándar correcto para *instrucciones
 compartidas*, y SyncytiumMD lo genera por ti (junto con todos los demás
 formatos). Pero un archivo estándar no puede responder estas preguntas:
-
 - **¿Qué agente tiene el espacio de trabajo ahora mismo?** Cursor y Claude Code
   editando el mismo archivo a la vez producen conflictos silenciosos y costosos.
 - **¿Qué terminó realmente el último agente — y qué me dejó a mí?**
 - **¿Alguien editó a mano una copia generada y se olvidó de las demás?**
-
 SyncytiumMD es la capa de flujo de trabajo que las responde: un **relevo de
 handoff**, un **lock basado en lease** y una **puerta de deriva en CI** — todo
 local-first, todo en git, todo expuesto como herramientas MCP para que los
@@ -316,7 +315,6 @@ syncytium graph --no-open --port 4000
 ```
 
 ![Grafo de conocimiento 3D de SyncytiumMD](../assets/graph.png)
-
 *El cosmos real de `syncytium graph` para un proyecto generado: nodos de reglas
 coloreados por categoría, adaptadores, archivos generados, nodos de handoff y
 ADR — haz clic en cualquier nodo para abrir el Markdown subyacente.*
@@ -500,6 +498,7 @@ y un lock para coordinación multiagente, y `diff --check` para detener CI ante
 la deriva.
 
 ## ⭐ Si te ahorra una colisión
+
 Si SyncytiumMD te ahorra un conflicto silencioso entre dos agentes — o una hora
 de copiar y pegar las mismas reglas entre herramientas — una estrella ayuda a
 que otros desarrolladores lo encuentren. Ideas, bugs y peticiones de adaptadores
@@ -508,4 +507,5 @@ son bienvenidos en
 [Discussions](https://github.com/mrcbrbn5361/SyncytiumMD/discussions).
 
 ## Licencia
+
 MIT © [Miraç Birben](https://github.com/mrcbrbn5361)

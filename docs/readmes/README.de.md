@@ -1,6 +1,7 @@
 <div align="center">
 
 # 🧬 SyncytiumMD
+
 **Ein Kontext. Jedes KI-Coding-Tool. Koordinierte Agenten. Null Drift.**
 *AGENTS.md ist der Anweisungsstandard. SyncytiumMD ist die Workflow-
 Infrastruktur darum herum.*
@@ -31,12 +32,14 @@ abweicht.*
 ---
 
 ## Das Problem
+
 Du nutzt **Cursor** bei der Arbeit, **Claude Code** im Terminal, **Copilot** in
 Pull Requests und drei CLI-Agenten in CI. Jeder will seine eigene
 Anweisungsdatei. Also pflegst du vier Kopien derselben Regeln, sie driften
 auseinander, und kein Agent weiß, was die anderen gestern gemacht haben.
 
 ## Die Idee
+
 Behalte die Regeln **einmal** in `.syncytium/` und *transpiliere* sie in das
 native Format jedes Tools.
 
@@ -60,10 +63,12 @@ Jede generierte Datei trägt einen Banner, der angibt, woher sie stammt, und
 Regeln werden niemals angefasst.
 
 ## Was es tatsächlich tut
+
 Fünf Fähigkeiten in einer CLI. Übernimm sie nach und nach; jede funktioniert
 für sich allein.
 
 ### 1. Ein kanonischer Kontext, in jedes Tool transpiliert
+
 `.syncytium/` ist der einzige Ort, den du bearbeitest:
 | Datei | Was dort liegt |
 |---|---|
@@ -90,6 +95,7 @@ Text.
   Custom-Adapter — ohne Code (siehe [Benutzerdefinierte Adapter](#benutzerdefinierte-adapter)).
 
 ### 2. Multi-Agenten-Koordination: Staffelstab und Lease
+
 Zwei Mechanismen beantworten die Frage „Wer arbeitet gerade, und wo hat er
 aufgehört?":
 - **Handoff-Staffelstab** — `syncytium handoff` erfasst Ziel, erledigte Arbeit,
@@ -109,6 +115,7 @@ standardmäßig und lehnt mit `enforceLock: true` ab. Die Lease koordiniert
 Agenten, die mitmachen; sie ist keine Sandbox.
 
 ### 3. Ein Drift-Gate, das tatsächlich fehlschlagen kann
+
 Generierte Kopien driften in dem Moment auseinander, in dem jemand eine davon
 manuell bearbeitet. `syncytium diff` zeigt echte vereinheitlichte Patches pro
 Datei, und `diff --check` beendet sich mit Code 1 bei jeder Abweichung oder jedem
@@ -125,6 +132,7 @@ und gibt für jedes Problem einen umsetzbaren `fix:`-Hinweis aus. `lint` und
 repariert, was sich mechanisch beheben lässt.
 
 ### 4. Ein MCP-Server, den die Agenten selbst bedienen können
+
 Statt dass der Mensch jeden Befehl ausführt, kann es der Agent: Der MCP-Server
 stellt **24 Tools** bereit (`syncytium_get_context`, `syncytium_handoff`,
 `syncytium_sync`, `syncytium_diff`, `syncytium_lock_acquire`, …). Jede Eingabe
@@ -144,6 +152,7 @@ Verzeichnisziele werden zu durchsuchbaren Knoten; Adapter zeigen `USED` oder
 In-Root-Secrets auszuliefern.
 
 ## Warum nicht einfach AGENTS.md verwenden?
+
 Du solltest AGENTS.md verwenden — es ist der richtige Standard für *gemeinsame
 Anweisungen*, und SyncytiumMD generiert es für dich (zusammen mit jedem anderen
 Format). Aber eine Standarddatei kann diese Fragen nicht beantworten:
@@ -318,7 +327,6 @@ klicke auf einen beliebigen Knoten, um das zugrunde liegende Markdown zu öffnen
 Der Server bindet an `127.0.0.1` und lehnt nicht-loopback `Host`-Header ab
 (Schutz vor DNS-Rebinding). Er weigert sich, `.env*`, `*.pem`, `*.key`,
 `.git/**` und andere In-Root-Secrets auszuliefern.
-
 Ein Klick auf ein Tool in der 3D-Galaxie öffnet die **tatsächlichen
 Markdown-Dateien**, die es generiert: Verzeichnisziele wie `.cursor/rules/`
 werden zu Verzeichnisknoten, die ihre `.mdc`-Regeln auflisten, jede Datei öffnet
@@ -348,7 +356,6 @@ Hinweise zur Härtung: Pinne die exakte Paketversion statt `@latest`, übergib
 MCP-Konnektoren, die ein Workspace wirklich braucht, und übergib kurzlebige,
 schreibgeschützte Zugangsdaten über den `env`-Block statt über
 Kommandozeilenargumente.
-
 Oder `syncytium mcp`, wenn du die CLI bereits installiert hast. Der Server stellt
 24 Tools bereit, darunter `syncytium_get_context`, `syncytium_handoff`,
 `syncytium_create_rule`, `syncytium_update_rule`, `syncytium_remove_rule`,
@@ -359,7 +366,6 @@ Oder `syncytium mcp`, wenn du die CLI bereits installiert hast. Der Server stell
 Jede Eingabe ist zod-validiert und mit `additionalProperties: false` geschlossen;
 jede Eigenschaft ist dokumentiert; jedes stabile Lese-Tool deklariert ein
 `outputSchema` und liefert passendes `structuredContent`.
-
 **Eingebaute MCP-Sicherheit.** Jedes Tool gibt MCP-Annotationen
 `readOnlyHint`, `destructiveHint`, `idempotentHint` und `openWorldHint` an, und
 der Server erzwingt eine gleitende Ratenbegrenzung pro Tool (zum Beispiel 5
@@ -370,7 +376,6 @@ archiviert, sodass `syncytium_restore` den Vorgang rückgängig machen kann.
 `syncytium_doctor` ist strikt schreibgeschützt. Diese Grenzen werden
 serverseitig durchgesetzt und gelten daher auch dann, wenn ein Client die
 Annotationen ignoriert.
-
 **MCP Registry.** Das Repository-Root enthält ein `server.json`-Manifest
 (offizielles Format von `registry.modelcontextprotocol.io`), das das
 npm-Paket, den stdio-Transport und das Startargument `mcp` beschreibt. Der
@@ -434,25 +439,20 @@ Nein, und das ist beabsichtigt. Er koordiniert Agenten, die mitmachen:
 der die Lease ignoriert (oder `--force` ausführt), wird nicht physisch blockiert.
 Der ehrliche Geltungsbereich steht in
 [Wie stark erzwingt der Lock das eigentlich?](#wie-stark-erzwingt-der-lock-das-eigentlich).
-
 **Sendet SyncytiumMD meinen Code irgendwohin?**
 Nein. Es gibt keine Telemetrie und keinen Cloud-Dienst; der Kontext liegt in
 deinem Repository und der UI-Server bindet an `127.0.0.1`. Netzwerkzugriff gibt
 es nur bei der einmaligen npm-Installation (und beim Laden von Three.js aus
 einem CDN durch den Browser für den 3D-Graphen).
-
 **Ich habe bereits `CLAUDE.md` / `.cursorrules`. Muss ich von vorne anfangen?**
 Nein. `syncytium import` migriert sie rückwärts nach `.syncytium/`, danach
 schreibt `sync` sie in jedem Format zurück.
-
 **Kann ich es mit einem Tool verwenden, das nicht unterstützt wird?**
 Ja. Füge einen benutzerdefinierten Adapter in `syncytium.config.json` hinzu
 (id, Zieldatei, optionaler Header), und er wird wie die eingebauten generiert.
-
 **Ist das nur AGENTS.md mit Extra-Schritten?**
 AGENTS.md ist eines der Outputs. Das Extra ist der Workflow drumherum:
 Handoff-Staffelstab, Workspace-Lease, Drift-Gate, MCP-Server und Graph.
-
 **Funktioniert es offline?**
 Ja, sobald es installiert ist.
 

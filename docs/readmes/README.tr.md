@@ -1,6 +1,7 @@
 <div align="center">
 
 # 🧬 SyncytiumMD
+
 **Tek bağlam. Her AI kodlama aracı. Koordine ajanlar. Sıfır sapma.**
 *AGENTS.md talimat standardıdır. SyncytiumMD onun etrafındaki iş akışı
 altyapısıdır.*
@@ -18,7 +19,6 @@ altyapısıdır.*
 ---
 
 ![İki ajan çarpışıyor; kiralama ikinci reddediyor](../assets/collision.gif)
-
 *Bu aracın var olduğu gerçek arıza durumu: Cursor çalışma alanını tutuyor, Claude
 Code istiyor ve aynı dosyaları sessizce düzenlemek yerine **`🚫` + exit 1**
 alıyor. Sonra kirayı kimin tuttuğunu okuyor, sopayı bekliyor ve gerçek
