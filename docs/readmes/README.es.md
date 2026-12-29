@@ -1,4 +1,5 @@
 <div align="center">
+
 # 🧬 SyncytiumMD
 **Un solo contexto. Cada herramienta de IA para programar. Agentes coordinados. Cero deriva.**
 *AGENTS.md es el estándar de instrucciones. SyncytiumMD es la infraestructura
@@ -26,11 +27,13 @@ herramienta, `handoff` pasa el relevo y `diff --check` hace fallar CI en cuanto
 un archivo generado se desvía de la fuente de verdad.*
 </details>
 ---
+
 ## El problema
 Usas **Cursor** en el trabajo, **Claude Code** en la terminal, **Copilot** en
 los pull requests y tres agentes CLI en CI. Cada uno quiere su propio archivo de
 instrucciones. Así que mantienes cuatro copias de las mismas reglas, se
 desalinean y ningún agente sabe qué hicieron los demás ayer.
+
 ## La idea
 
 Mantén las reglas **una sola vez**, en `.syncytium/`, y *transpílalas* al
@@ -50,7 +53,6 @@ CLAUDE.md   AGENTS.md   GEMINI.md   AGENT.md   CONVENTIONS.md
 .github/copilot-instructions.md + .github/instructions/*.instructions.md
 .kiro/steering/*.md
 ```
-
 Cada archivo generado lleva un banner que indica de dónde viene, y
 `syncytium diff --check` hace fallar tu CI si alguno se desvía. `syncytium clean`
 solo elimina archivos con banner — tus reglas escritas a mano nunca se tocan.
@@ -62,7 +64,6 @@ Cinco capacidades en una sola CLI. Adóptalas una a una; cada una funciona por s
 ### 1. Un contexto canónico, transpilado a cada herramienta
 
 `.syncytium/` es el único lugar que editas:
-
 | Archivo | Qué contiene |
 |---|---|
 | `rules/*.md` | Tus estándares: estilo de código, seguridad, pruebas, arquitectura… con frontmatter (`id`, `title`, `globs`, `alwaysApply`, `tags`) |
@@ -70,13 +71,11 @@ Cinco capacidades en una sola CLI. Adóptalas una a una; cada una funciona por s
 | `HANDOFF.md` | El relevo en vivo: quién está trabajando, qué está hecho, qué sigue |
 | `architecture.md` | El mapa del sistema que ve cada herramienta |
 | `syncytium.config.json` | Adaptadores habilitados y opciones |
-
 `syncytium sync` escribe los archivos nativos de cada herramienta habilitada (26
 en este repositorio: reglas `.mdc` para Cursor, YAML para Cline/Roo,
 `.instructions.md` para Copilot, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
 `.windsurfrules`, …). Como `.syncytium/` es Markdown plano en git, un cambio de
 regla se revisa como cualquier otro diff y todos los agentes leen el mismo texto.
-
 - **Empieza desde tu stack:** `init` genera reglas y un mapa de arquitectura para
   TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, PHP, Ruby, .NET, Swift,
   Elixir o un proyecto genérico.
@@ -91,7 +90,6 @@ regla se revisa como cualquier otro diff y todos los agentes leen el mismo texto
 ### 2. Coordinación multiagente: el relevo y el lease
 
 Dos mecanismos responden "quién está trabajando ahora mismo y dónde lo dejó":
-
 - **Relevo (handoff)** — `syncytium handoff` registra el objetivo, trabajo
   completado, tareas pendientes, archivos tocados y notas, propaga el estado a
   cada archivo puente y añade una entrada al historial de auditoría de 100
@@ -500,6 +498,7 @@ y transpilarlas al formato de cada herramienta.
 SyncytiumMD creció a partir de esa necesidad: una fuente, un relevo de handoff
 y un lock para coordinación multiagente, y `diff --check` para detener CI ante
 la deriva.
+
 ## ⭐ Si te ahorra una colisión
 Si SyncytiumMD te ahorra un conflicto silencioso entre dos agentes — o una hora
 de copiar y pegar las mismas reglas entre herramientas — una estrella ayuda a
@@ -507,5 +506,6 @@ que otros desarrolladores lo encuentren. Ideas, bugs y peticiones de adaptadores
 son bienvenidos en
 [Issues](https://github.com/mrcbrbn5361/SyncytiumMD/issues) y
 [Discussions](https://github.com/mrcbrbn5361/SyncytiumMD/discussions).
+
 ## Licencia
 MIT © [Miraç Birben](https://github.com/mrcbrbn5361)

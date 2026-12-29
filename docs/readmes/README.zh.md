@@ -68,35 +68,6 @@ CLAUDE.md   AGENTS.md   GEMINI.md   AGENT.md   CONVENTIONS.md
 `syncytium diff --check` 会让你的 CI 失败。`syncytium clean`
 只会删除带横幅标记的文件——你手写的规则永远不会被触碰。
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 ## 它到底做什么
 
 一个 CLI 提供五项能力。你可以逐个采用；每一项都能独立工作。
@@ -509,3 +480,32 @@ SyncytiumMD 就是从这个需求中成长起来的：一个来源、用于
 ## 许可证
 
 MIT © [Miraç Birben](https://github.com/mrcbrbn5361)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

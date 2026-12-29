@@ -1,8 +1,8 @@
 <div align="center">
+
 # 🧬 SyncytiumMD
 
 **Um contexto. Todas as ferramentas de IA para código. Agentes coordenados. Zero deriva.**
-
 *AGENTS.md é o padrão de instruções. SyncytiumMD é a infraestrutura de fluxo de trabalho ao redor dele.*
 
 [![npm](https://img.shields.io/npm/v/syncytium-md)](https://www.npmjs.com/package/syncytium-md)

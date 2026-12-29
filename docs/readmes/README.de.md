@@ -1,4 +1,5 @@
 <div align="center">
+
 # 🧬 SyncytiumMD
 **Ein Kontext. Jedes KI-Coding-Tool. Koordinierte Agenten. Null Drift.**
 *AGENTS.md ist der Anweisungsstandard. SyncytiumMD ist die Workflow-
@@ -28,14 +29,17 @@ dem Moment fehlschlagen, in dem eine generierte Datei von der Source of Truth
 abweicht.*
 </details>
 ---
+
 ## Das Problem
 Du nutzt **Cursor** bei der Arbeit, **Claude Code** im Terminal, **Copilot** in
 Pull Requests und drei CLI-Agenten in CI. Jeder will seine eigene
 Anweisungsdatei. Also pflegst du vier Kopien derselben Regeln, sie driften
 auseinander, und kein Agent weiß, was die anderen gestern gemacht haben.
+
 ## Die Idee
 Behalte die Regeln **einmal** in `.syncytium/` und *transpiliere* sie in das
 native Format jedes Tools.
+
 ```
 .syncytium/          canonical, human-authored, git-tracked
   rules/*.md         code style, security, testing, architecture, …
@@ -54,12 +58,13 @@ Jede generierte Datei trägt einen Banner, der angibt, woher sie stammt, und
 `syncytium diff --check` lässt deine CI fehlschlagen, wenn eine davon abweicht.
 `syncytium clean` entfernt nur Dateien mit Banner-Tag — deine handgeschriebenen
 Regeln werden niemals angefasst.
+
 ## Was es tatsächlich tut
 Fünf Fähigkeiten in einer CLI. Übernimm sie nach und nach; jede funktioniert
 für sich allein.
+
 ### 1. Ein kanonischer Kontext, in jedes Tool transpiliert
 `.syncytium/` ist der einzige Ort, den du bearbeitest:
-
 | Datei | Was dort liegt |
 |---|---|
 | `rules/*.md` | Deine Standards — Code-Stil, Sicherheit, Tests, Architektur … mit Frontmatter (`id`, `title`, `globs`, `alwaysApply`, `tags`) |
@@ -67,7 +72,6 @@ für sich allein.
 | `HANDOFF.md` | Der Live-Staffelstab: wer arbeitet, was erledigt ist, was als Nächstes kommt |
 | `architecture.md` | Die Systemkarte, die jedes Tool zu sehen bekommt |
 | `syncytium.config.json` | Aktivierte Adapter und Optionen |
-
 `syncytium sync` schreibt die nativen Dateien jedes aktivierten Tools (in diesem
 Repository sind es 26: `.mdc`-Regeln für Cursor, YAML für Cline/Roo,
 `.instructions.md` für Copilot, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
@@ -84,6 +88,7 @@ Text.
   als auch für `diff`.
 - **Nicht unterstütztes Tool?** Deklariere es in `syncytium.config.json` als
   Custom-Adapter — ohne Code (siehe [Benutzerdefinierte Adapter](#benutzerdefinierte-adapter)).
+
 ### 2. Multi-Agenten-Koordination: Staffelstab und Lease
 Zwei Mechanismen beantworten die Frage „Wer arbeitet gerade, und wo hat er
 aufgehört?":
@@ -102,11 +107,13 @@ Wie strikt jeder Befehl das durchsetzt, ist präzise dokumentiert in
 — `lock acquire` und `handoff` lehnen mit Exit-Code 1 ab, `sync` warnt
 standardmäßig und lehnt mit `enforceLock: true` ab. Die Lease koordiniert
 Agenten, die mitmachen; sie ist keine Sandbox.
+
 ### 3. Ein Drift-Gate, das tatsächlich fehlschlagen kann
 Generierte Kopien driften in dem Moment auseinander, in dem jemand eine davon
 manuell bearbeitet. `syncytium diff` zeigt echte vereinheitlichte Patches pro
 Datei, und `diff --check` beendet sich mit Code 1 bei jeder Abweichung oder jedem
 verwaisten Objekt — genau das macht es in CI nutzbar:
+
 ```bash
 syncytium diff --check        # fail the build on drift
 syncytium hook install        # or block the commit locally
@@ -116,6 +123,7 @@ Adapter, Regeln, ADRs, Handoff, Bridge-Dateien, Lock, Git-Hook, CI-Gate, Lint)
 und gibt für jedes Problem einen umsetzbaren `fix:`-Hinweis aus. `lint` und
 `validate` prüfen Regel-Frontmatter, ADR-Schema und die Config, und `--fix`
 repariert, was sich mechanisch beheben lässt.
+
 ### 4. Ein MCP-Server, den die Agenten selbst bedienen können
 Statt dass der Mensch jeden Befehl ausführt, kann es der Agent: Der MCP-Server
 stellt **24 Tools** bereit (`syncytium_get_context`, `syncytium_handoff`,
@@ -134,6 +142,7 @@ Verzeichnisziele werden zu durchsuchbaren Knoten; Adapter zeigen `USED` oder
 `EMPTY` basierend auf dem tatsächlichen Festplattenzustand. Er bindet an
 `127.0.0.1`, lehnt nicht-loopback `Host`-Header ab und weigert sich,
 In-Root-Secrets auszuliefern.
+
 ## Warum nicht einfach AGENTS.md verwenden?
 Du solltest AGENTS.md verwenden — es ist der richtige Standard für *gemeinsame
 Anweisungen*, und SyncytiumMD generiert es für dich (zusammen mit jedem anderen
@@ -144,12 +153,10 @@ Format). Aber eine Standarddatei kann diese Fragen nicht beantworten:
   hinterlassen?**
 - **Hat jemand eine generierte Kopie manuell bearbeitet und die anderen
   vergessen?**
-
 SyncytiumMD ist die Workflow-Schicht, die diese Fragen beantwortet: ein
 **Handoff-Staffelstab**, ein **Lease-basierter Lock** und ein **CI-Drift-Gate** —
 alles lokal zuerst, alles in Git nachverfolgt, alles als MCP-Tools verfügbar,
 damit die Agenten sie selbst bedienen können.
-
 | Fähigkeit | Nur AGENTS.md | SyncytiumMD |
 |---|---|---|
 | Gemeinsame Anweisungen über Tools hinweg | ✅ (eine Datei, pro Tool wird sie neu gelesen) | ✅ (natives Format jedes Tools, aus einer Quelle) |
@@ -188,7 +195,6 @@ npx -y -p syncytium-md syncytium graph         # open the 3D knowledge graph
 npm install -g syncytium-md
 syncytium init && syncytium sync
 ```
-
 Erfordert **Node.js 20+**.
 
 ## Kompatibel mit
@@ -269,14 +275,12 @@ syncytium log -n 20                           # baton audit trail
 
 Präzise formuliert, denn „er koordiniert Agenten" ist nicht dieselbe Aussage wie
 „er stoppt sie":
-
 | Befehl | Lease wird von jemand anderem gehalten |
 |---|---|
 | `lock acquire` | **Abgelehnt, Exit 1** (`--force` überschreibt) |
 | `handoff` | **Abgelehnt, Exit 1** — du gibst frei und übergibst dann den Staffelstab |
 | `sync` | Standardmäßig Warnung; **abgelehnt, Exit 1** mit `"enforceLock": true` |
 | `watch` / der Rest | Warnt; die Lease ist für sie nur beratend |
-
 `enforceLock` ist **absichtlich standardmäßig aus**. Ein abgestürzter Agent darf
 niemals einen Workspace einfrieren, deshalb laufen Leases ab (Standard 30 Min.)
 und abgelaufene Leases sind übernehmbar; jedes Schreiben standardmäßig hart zu
@@ -294,7 +298,6 @@ syncytium hook install --auto-sync   # or just re-sync on every commit
 syncytium ci                # .github/workflows/syncytium.yml drift gate
 syncytium ci --force        # regenerate an existing workflow
 ```
-
 In GitHub Actions gibt `syncytium diff --check --format=github` anklickbare
 Annotationen für jede abweichende Datei aus (der von `syncytium ci` installierte
 Workflow nutzt dieses Format). Verwende `--format=json` für maschinenlesbare
@@ -308,13 +311,10 @@ syncytium graph --category ide         # isolate IDE adapters
 syncytium graph --compact              # hide file and tag nodes
 syncytium graph --no-open --port 4000
 ```
-
 ![SyncytiumMD 3D-Wissensgraph](../assets/graph.png)
-
 *Der echte `syncytium graph`-Kosmos für ein generiertes Projekt: Regelknoten nach
 Kategorie eingefärbt, Adapter, generierte Dateien, Handoff- und ADR-Knoten —
 klicke auf einen beliebigen Knoten, um das zugrunde liegende Markdown zu öffnen.*
-
 Der Server bindet an `127.0.0.1` und lehnt nicht-loopback `Host`-Header ab
 (Schutz vor DNS-Rebinding). Er weigert sich, `.env*`, `*.pem`, `*.key`,
 `.git/**` und andere In-Root-Secrets auszuliefern.

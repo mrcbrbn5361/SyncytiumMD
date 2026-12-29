@@ -1,4 +1,5 @@
 <div align="center">
+
 # 🧬 SyncytiumMD
 **Tek bağlam. Her AI kodlama aracı. Koordine ajanlar. Sıfır sapma.**
 *AGENTS.md talimat standardıdır. SyncytiumMD onun etrafındaki iş akışı
@@ -10,7 +11,6 @@ altyapısıdır.*
 [![License](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](../../CONTRIBUTING.md)
 [English](../../README.md) · [简体中文](./README.zh.md) · [Türkçe](./README.tr.md) · [Español](./README.es.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [हिन्दी](./README.hi.md) · [Deutsch](./README.de.md) · [Français](./README.fr.md) · [Português](./README.pt.md) · [Русский](./README.ru.md)
-
 > Not: Bu çeviri AI tarafından hazırlanmış bir taslaktır. Ana dili Türkçe olan katkıcıların gözden geçirmesi memnuniyetle karşılanır.
 
 </div>

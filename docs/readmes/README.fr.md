@@ -1,4 +1,5 @@
 <div align="center">
+
 # 🧬 SyncytiumMD
 **Un seul contexte. Tous les outils de codage IA. Des agents coordonnés. Zéro dérive.**
 *AGENTS.md est le standard d'instructions. SyncytiumMD est l'infrastructure
@@ -26,14 +27,17 @@ de chaque outil, `handoff` transmet le relais, et `diff --check` fait échouer l
 CI dès qu'un fichier généré s'écarte de la source de vérité.*
 </details>
 ---
+
 ## Le problème
 Vous utilisez **Cursor** au travail, **Claude Code** dans le terminal,
 **Copilot** dans les pull requests, et trois agents CLI en CI. Chacun veut son
 propre fichier d'instructions. Vous maintenez donc quatre copies des mêmes
 règles, elles dérivent, et aucun agent ne sait ce que les autres ont fait hier.
+
 ## L'idée
 Conservez les règles **une seule fois**, dans `.syncytium/`, et *transpilez*-les
 dans le format natif de chaque outil.
+
 ```
 .syncytium/          canonical, human-authored, git-tracked
   rules/*.md         code style, security, testing, architecture, …
@@ -52,12 +56,13 @@ Chaque fichier généré porte une bannière indiquant sa provenance, et
 `syncytium diff --check` fait échouer votre CI si l'un d'eux dérive.
 `syncytium clean` ne supprime que les fichiers marqués par la bannière — vos
 règles écrites à la main ne sont jamais touchées.
+
 ## Ce que ça fait réellement
 Cinq capacités en une seule CLI. Adoptez-les une par une ; chacune fonctionne
 seule.
+
 ### 1. Un contexte canonique unique, transpilé dans chaque outil
 `.syncytium/` est le seul endroit que vous modifiez :
-
 | Fichier | Ce qu'il contient |
 |---|---|
 | `rules/*.md` | Vos standards — style de code, sécurité, tests, architecture… avec frontmatter (`id`, `title`, `globs`, `alwaysApply`, `tags`) |
@@ -65,7 +70,6 @@ seule.
 | `HANDOFF.md` | Le relais en direct : qui travaille, ce qui est fait, ce qui vient ensuite |
 | `architecture.md` | La carte du système que chaque outil peut voir |
 | `syncytium.config.json` | Adaptateurs activés et options |
-
 `syncytium sync` écrit les fichiers natifs de chaque outil activé (26 dans ce
 dépôt : des règles `.mdc` pour Cursor, du YAML pour Cline/Roo, des
 `.instructions.md` pour Copilot, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`,
@@ -83,6 +87,7 @@ lit le même texte.
 - **Outil non pris en charge ?** Déclarez-le dans `syncytium.config.json` comme
   adaptateur personnalisé — sans écrire de code (voir
   [Adaptateurs personnalisés](#adaptateurs-personnalisés)).
+
 ### 2. Coordination multi-agents : le relais et le bail
 Deux mécanismes répondent à « qui travaille en ce moment, et où en est-il resté » :
 - **Relais de handoff** — `syncytium handoff` enregistre l'objectif, le travail
@@ -100,6 +105,7 @@ La force avec laquelle chaque commande l'applique est documentée précisément 
 — `lock acquire` et `handoff` refusent avec exit 1, `sync` avertit par défaut et
 refuse avec `enforceLock: true`. Le bail coordonne les agents qui y participent ;
 ce n'est pas un bac à sable.
+
 ### 3. Une barrière anti-dérive qui peut réellement échouer
 Les copies générées dérivent dès que quelqu'un en modifie une à la main.
 `syncytium diff` affiche de vrais patchs unifiés par fichier, et `diff --check`
@@ -110,7 +116,6 @@ en CI :
 syncytium diff --check        # fail the build on drift
 syncytium hook install        # or block the commit locally
 ```
-
 `syncytium doctor` exécute 11 contrôles de santé (répertoire, config,
 adaptateurs, règles, ADR, handoff, fichiers de pont, verrou, hook git, barrière
 CI, lint) et affiche un indice `fix:` actionnable pour chaque problème. `lint` et
@@ -126,6 +131,7 @@ est validée par zod et fermée, chaque outil déclare des annotations de sécur
 MCP honnêtes, et le serveur applique des limites de débit par outil en
 processus. Les outils destructifs sont en dry-run par défaut et les suppressions
 sont archivées dans une corbeille depuis laquelle vous pouvez restaurer.
+
 ### 5. Une carte 3D de tout le contexte
 `syncytium graph` ouvre un cosmos WebGL local de votre espace de travail : règles
 colorées par catégorie, adaptateurs, fichiers générés, nœuds de handoff et d'ADR.
@@ -139,19 +145,16 @@ en-têtes `Host` non loopback et refuse de servir les secrets à la racine.
 Vous devriez utiliser AGENTS.md — c'est le bon standard pour des *instructions
 partagées*, et SyncytiumMD le génère pour vous (aux côtés de tous les autres
 formats). Mais un fichier standard ne peut pas répondre à ces questions :
-
 - **Quel agent détient l'espace de travail en ce moment ?** Cursor et Claude Code
   modifiant le même fichier en même temps produisent des conflits silencieux et
   coûteux.
 - **Qu'est-ce que le dernier agent a réellement terminé — et qu'a-t-il laissé
   pour moi ?**
 - **Quelqu'un a-t-il modifié à la main une copie générée et oublié les autres ?**
-
 SyncytiumMD est la couche de workflow qui y répond : un **relais de handoff**, un
 **verrou basé sur un bail**, et une **barrière anti-dérive en CI** — le tout
 local-first, suivi par git, exposé comme outils MCP pour que les agents puissent
 les piloter eux-mêmes.
-
 | Capacité | AGENTS.md seul | SyncytiumMD |
 |---|---|---|
 | Instructions partagées entre outils | ✅ (un fichier, les agents par outil le relisent) | ✅ (le format natif de chaque outil, depuis une source unique) |
@@ -189,7 +192,6 @@ npx -y -p syncytium-md syncytium graph         # open the 3D knowledge graph
 npm install -g syncytium-md
 syncytium init && syncytium sync
 ```
-
 Nécessite **Node.js 20+**.
 
 ## Fonctionne avec
@@ -270,14 +272,12 @@ syncytium log -n 20                           # baton audit trail
 
 Précisément, car « cela coordonne les agents » n'est pas la même affirmation que
 « cela les arrête » :
-
 | Commande | Bail détenu par quelqu'un d'autre |
 |---|---|
 | `lock acquire` | **Refusé, exit 1** (`--force` surcharge) |
 | `handoff` | **Refusé, exit 1** — vous libérez, puis transmettez le relais |
 | `sync` | Avertit par défaut ; **refusé, exit 1** avec `"enforceLock": true` |
 | `watch` / le reste | Avertit ; le bail est consultatif pour eux |
-
 `enforceLock` est **désactivé par défaut volontairement**. Un agent planté ne
 doit jamais figer un espace de travail, donc les baux expirent (30 min par
 défaut) et les baux expirés sont récupérables ; bloquer durement chaque écriture

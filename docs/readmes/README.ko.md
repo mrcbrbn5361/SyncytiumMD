@@ -71,24 +71,6 @@ CLAUDE.md   AGENTS.md   GEMINI.md   AGENT.md   CONVENTIONS.md
 `syncytium diff --check`가 CI를 실패시킵니다. `syncytium clean`은 배너가 붙은 파일만
 제거하므로, 직접 작성한 규칙은 절대 건드리지 않습니다.
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 ## 실제로 하는 일
 
 하나의 CLI에 다섯 가지 기능이 들어 있습니다. 하나씩 도입해도 되고, 각각 독립적으로 동작합니다.
@@ -509,3 +491,21 @@ SyncytiumMD가 두 에이전트 사이의 조용한 충돌을 막아주었거나
 ## 라이선스
 
 MIT © [Miraç Birben](https://github.com/mrcbrbn5361)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

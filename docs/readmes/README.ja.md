@@ -42,18 +42,6 @@ Claude Code がそれを要求すると、同じファイルを黙って編集�
 
 ---
 
-
-
-
-
-
-
-
-
-
-
-
-
 ## 問題
 
 仕事では **Cursor** を使い、ターミナルでは **Claude Code**、プルリクエストでは
@@ -509,3 +497,15 @@ SyncytiumMD が2つのエージェント間の静かな衝突を防いだなら 
 ## ライセンス
 
 MIT © [Miraç Birben](https://github.com/mrcbrbn5361)
+
+
+
+
+
+
+
+
+
+
+
+
