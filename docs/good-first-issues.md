@@ -1,11 +1,6 @@
-# Good First Issues — ready to publish
+# Good First Issues archive
 
-Ten concrete, code-grounded issues. Publish each one verbatim with
-`scripts/apply-github-settings.ps1` (or manually) once the owner is ready.
-Every "file" reference below exists in the repo today.
-
-Labels to create first: `good first issue`, `help wanted`, `area: cli`,
-`area: mcp`, `area: adapters`, `area: ui`, `area: docs`, `area: ci`.
+These ten issue drafts were implemented in v0.4.0 (GitHub issues #10 through #19). See the [v0.4.0 release notes](release-notes/v0.4.0.md) for the shipped changes. The original issue text is preserved below for reference.
 
 ---
 

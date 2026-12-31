@@ -299,6 +299,39 @@ decisions:
       is that out-of-the-box coordination is advisory: an agent that ignores the
       lease can still edit files, so git and review remain the backstop and the
       README must never overstate it.
+  - id: ADR-017
+    title: Serialize lease updates and track watcher ownership
+    status: accepted
+    date: '2026-12-31'
+    context: >-
+      Concurrent clients could both report lease acquisition. Strict mode
+      blocked the holder from handing off work, and watch could replace an
+      active lease.
+    decision: >-
+      Protect lease mutations with a process-shared file lock and replace
+      lock.json atomically. Let the named owner sync and hand off in strict
+      mode. Give each acquired lease an ID so watch can renew and release only
+      its own lease.
+    consequences: >-
+      Existing lease files can be read without an ID. A watcher stops when its
+      lease is replaced or expired. Filesystem failures are reported during
+      lease reads and synchronization.
+  - id: ADR-018
+    title: Require explicit repair for interrupted lease updates
+    status: accepted
+    date: '2026-12-31'
+    context: >-
+      A stale-directory timeout cannot distinguish a crashed writer from a
+      paused writer. Two processes recovering an old directory could both enter
+      the lease update.
+    decision: >-
+      Use atomic directory creation to serialize lease updates. Only the writer
+      that creates the transaction directory removes it. Contenders wait briefly
+      and report repair instructions if it stays busy.
+    consequences: >-
+      A crash may require an operator to stop workspace processes and remove the
+      transaction directory. Automatic expiry and takeover of the workspace
+      lease remain independent.
 ---
 # Architectural Decision Records (ADR)
 
@@ -539,6 +572,36 @@ Keep enforceLock: false as the default. Lock acquire and handoff stay hard refus
 
 **Consequences:**
 No breaking change for existing users. A crashed agent can never freeze a workspace because leases expire and expired leases are stealable. The cost is that out-of-the-box coordination is advisory: an agent that ignores the lease can still edit files, so git and review remain the backstop and the README must never overstate it.
+
+---
+
+### [ADR-017] Serialize lease updates and track watcher ownership
+- **Status:** accepted
+- **Date:** 2026-12-31
+
+**Context:**
+Concurrent clients could both report lease acquisition. Strict mode blocked the holder from handing off work, and watch could replace an active lease.
+
+**Decision:**
+Protect lease mutations with a process-shared file lock and replace lock.json atomically. Let the named owner sync and hand off in strict mode. Give each acquired lease an ID so watch can renew and release only its own lease.
+
+**Consequences:**
+Existing lease files can be read without an ID. A watcher stops when its lease is replaced or expired. Filesystem failures are reported during lease reads and synchronization.
+
+---
+
+### [ADR-018] Require explicit repair for interrupted lease updates
+- **Status:** accepted
+- **Date:** 2026-12-31
+
+**Context:**
+A stale-directory timeout cannot distinguish a crashed writer from a paused writer. Two processes recovering an old directory could both enter the lease update.
+
+**Decision:**
+Use atomic directory creation to serialize lease updates. Only the writer that creates the transaction directory removes it. Contenders wait briefly and report repair instructions if it stays busy.
+
+**Consequences:**
+A crash may require an operator to stop workspace processes and remove the transaction directory. Automatic expiry and takeover of the workspace lease remain independent.
 
 ---
 

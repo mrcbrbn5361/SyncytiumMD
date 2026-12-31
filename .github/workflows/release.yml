@@ -110,8 +110,7 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # prepublishOnly runs `npm run verify` (build + typecheck + 123 tests), so
-      # a broken commit can never be uploaded.
+      # prepublishOnly runs the build, typecheck and test suite via npm run verify.
       - name: Publish to npm
         if: steps.registry.outputs.published == 'false' && steps.preflight.outputs.dry_run == 'false'
         run: npm publish --provenance --access public

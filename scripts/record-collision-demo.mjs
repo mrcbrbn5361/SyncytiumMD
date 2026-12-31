@@ -75,31 +75,47 @@ async function main() {
   await fs.writeFile(path.join(workspace, 'src', 'auth.ts'), 'export const login = () => {};\n');
 
   const steps = [];
-  const record = async (args, expectCode = 0) => {
-    const { out, code } = await runCli(args, workspace);
+  const record = async (args, expectCode = 0, result) => {
+    const { out, code } = result ?? await runCli(args, workspace);
     if (code !== expectCode) {
       throw new Error(`step "syncytium ${args.join(' ')}" exited ${code}, expected ${expectCode}\n${out.replace(ANSI_RE, '')}`);
     }
-    steps.push({ kind: 'cmd', cmd: `npx syncytium ${args.join(' ')}`, ansi: out, code });
+    const command = args.map(arg => /\s/.test(arg) ? JSON.stringify(arg) : arg).join(' ');
+    steps.push({ kind: 'cmd', cmd: `syncytium ${command}`, ansi: out, code });
   };
   const caption = (text) => steps.push({ kind: 'cap', text });
 
-  await runCli(['init', 'acme-dashboard', '--template', 'typescript'], workspace);
-  await runCli(['sync'], workspace);
+  const init = await runCli(['init', 'acme-dashboard', '--template', 'typescript'], workspace);
+  if (init.code !== 0) throw new Error(init.out.replace(ANSI_RE, ''));
+  const configPath = path.join(workspace, '.syncytium', 'syncytium.config.json');
+  const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+  config.options.enforceLock = true;
+  await fs.writeFile(configPath, JSON.stringify(config, null, 2) + '\n');
 
-  caption('two agents, one repo — Cursor is mid-edit on auth.ts');
-  await record(['lock', 'acquire', '--agent', 'Cursor', '--goal', 'Add JWT auth']);
-  caption('Claude Code starts its turn and tries to take the same workspace');
-  // The refusal is the whole point: exit 1, so an agent cannot plough ahead.
-  await record(['lock', 'acquire', '--agent', 'Claude Code', '--goal', 'Fix refresh token bug'], 1);
-  caption('so it does not guess — it asks who holds the lease');
-  await record(['lock', 'status']);
-  caption('Cursor finishes and passes the baton with real state, not a stale file');
-  await record(['lock', 'release', '--agent', 'Cursor']);
-  await record(['handoff', '--from', 'Cursor', '--to', 'Claude Code', '-s', 'ready_for_review',
-    '-g', 'Add JWT auth', '-d', 'login form + token refresh wired', '-t', 'add rate limit to /login']);
-  caption('now the next agent can take it, and knows exactly where to start');
-  await record(['lock', 'acquire', '--agent', 'Claude Code', '--goal', 'Fix refresh token bug']);
+  const agents = ['Codex', 'Claude Code'];
+  const claims = agents.map(agent => ['lock', 'acquire', '--agent', agent, '--goal', 'Update login form']);
+  const claimsResult = await Promise.all(claims.map(args => runCli(args, workspace)));
+  const winnerIndex = claimsResult.findIndex(result => result.code === 0);
+  if (winnerIndex === -1 || claimsResult.filter(result => result.code === 0).length !== 1) {
+    throw new Error('Exactly one concurrent lock request must succeed.');
+  }
+  const otherIndex = 1 - winnerIndex;
+  const winner = agents[winnerIndex];
+  const next = agents[otherIndex];
+
+  caption('two agents request one workspace lease at the same time');
+  await record(claims[winnerIndex], 0, claimsResult[winnerIndex]);
+  await record(claims[otherIndex], 1, claimsResult[otherIndex]);
+  caption('the lease owner passes the baton with enforceLock enabled');
+  await record(['handoff', '--from', winner, '--to', next, '-s', 'ready_for_review',
+    '-g', 'Review login form', '-d', 'Keyboard navigation wired', '-t', 'Review form validation']);
+  const bridge = await fs.readFile(path.join(workspace, 'AGENTS.md'), 'utf8');
+  if (!bridge.includes('Review login form') || !bridge.includes(next)) {
+    throw new Error('The handoff must reach the generated AGENTS.md.');
+  }
+  await record(['lock', 'release', '--agent', winner]);
+  caption('the next agent takes the lease and receives the current goal');
+  await record(['lock', 'acquire', '--agent', next, '--goal', 'Review form validation']);
 
   const browser = await chromium.launch({
     executablePath: findChromium(),
@@ -145,7 +161,7 @@ async function main() {
       continue;
     }
     const cmdLine = `<span class="ps">${PROMPT}</span> <span class="cmd">${step.cmd}</span>\n`;
-    const shown = ansiUp.ansi_to_html(step.out);
+    const shown = ansiUp.ansi_to_html(step.ansi);
     const lines = shown.split('\n');
     await push(cmdLine + '<span class="cur">█</span>');
     await push(cmdLine);

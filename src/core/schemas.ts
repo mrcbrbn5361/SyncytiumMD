@@ -111,6 +111,7 @@ export const HandoffStateSchema = z.object({
 
 export const SyncytiumLockSchema = z.object({
   locked: z.boolean(),
+  leaseId: z.uuid().optional(),
   agent: z.string().optional(),
   goal: z.string().optional(),
   acquiredAt: z.string().optional(),

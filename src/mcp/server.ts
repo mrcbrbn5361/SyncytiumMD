@@ -54,6 +54,13 @@ const AddRuleInput = z.object({
   sync: z.boolean().default(true)
 });
 
+const SyncInput = z.object({
+  targets: stringArray,
+  agent: z.string().min(1).optional(),
+  force: z.boolean().default(false),
+  noPrune: z.boolean().default(false)
+});
+
 const LockInput = z.object({
   agent: z.string().min(1),
   goal: z.string().optional(),
@@ -225,7 +232,9 @@ export function createSyncytiumMcpServer(rootDir: string = process.cwd()) {
         acquiredAt: { type: 'string' },
         expiresAt: { type: 'string' },
         isExpired: { type: 'boolean' },
-        host: { type: 'string' }
+        host: { type: 'string' },
+        pid: { type: 'integer' },
+        leaseId: { type: 'string', format: 'uuid' }
       },
       ['locked', 'isExpired']
     ),
@@ -482,6 +491,7 @@ export function createSyncytiumMcpServer(rootDir: string = process.cwd()) {
               items: { type: 'string', description: 'Adapter id such as cursor or claude' },
               description: 'Restrict to specific adapter ids'
             },
+            agent: { type: 'string', description: 'Name of the current workspace lease holder' },
             force: { type: 'boolean', default: false, description: 'Override an active workspace lease' },
             noPrune: {
               type: 'boolean',
@@ -900,10 +910,10 @@ export function createSyncytiumMcpServer(rootDir: string = process.cwd()) {
 
         // --------------------------------------------------------- sync ---
         case 'syncytium_sync': {
-          const result = await engine.sync(
-            Array.isArray(args.targets) ? (args.targets as string[]) : undefined,
-            { force: args.force === true, noPrune: args.noPrune === true }
-          );
+          const parsed = parse(args, SyncInput);
+          if (!parsed.ok) return parsed.error;
+          const { targets, ...options } = parsed.value;
+          const result = await engine.sync(targets, options);
           return text(
             `Synchronized ${result.count} bridge files in ${result.elapsedMs}ms` +
               (result.pruned.length > 0 ? `, pruned ${result.pruned.length} orphan(s)` : '') +

@@ -11,26 +11,25 @@ infrastructure around it.*
 [![CI](https://github.com/mrcbrbn5361/SyncytiumMD/actions/workflows/syncytium.yml/badge.svg)](https://github.com/mrcbrbn5361/SyncytiumMD/actions/workflows/syncytium.yml)
 [![MCP Registry](https://img.shields.io/badge/MCP-Registry-active-7c3aed)](https://registry.modelcontextprotocol.io/)
 [![Node](https://img.shields.io/badge/node-%3E%3D20-5FA04E)](https://nodejs.org)
-[![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+[![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/CONTRIBUTING.md)
 
-[English](./README.md) · [简体中文](./docs/readmes/README.zh.md) · [Türkçe](./docs/readmes/README.tr.md) · [Español](./docs/readmes/README.es.md) · [日本語](./docs/readmes/README.ja.md) · [한국어](./docs/readmes/README.ko.md) · [हिन्दी](./docs/readmes/README.hi.md) · [Deutsch](./docs/readmes/README.de.md) · [Français](./docs/readmes/README.fr.md) · [Português](./docs/readmes/README.pt.md) · [Русский](./docs/readmes/README.ru.md)
+[English](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/README.md) · [简体中文](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/docs/readmes/README.zh.md) · [Türkçe](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/docs/readmes/README.tr.md) · [Español](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/docs/readmes/README.es.md) · [日本語](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/docs/readmes/README.ja.md) · [한국어](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/docs/readmes/README.ko.md) · [हिन्दी](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/docs/readmes/README.hi.md) · [Deutsch](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/docs/readmes/README.de.md) · [Français](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/docs/readmes/README.fr.md) · [Português](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/docs/readmes/README.pt.md) · [Русский](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/docs/readmes/README.ru.md)
 
 </div>
 
 ---
 
-![Two agents collide; the lease refuses the second one](./docs/assets/collision.gif)
+![Two agents collide; the lease refuses the second one](https://raw.githubusercontent.com/mrcbrbn5361/SyncytiumMD/main/docs/assets/collision.gif)
 
-*The actual failure mode this exists for: Cursor holds the workspace, Claude
-Code asks for it and gets a **`🚫` with exit 1** instead of silently editing the
-same files. It then reads who holds the lease, waits for the baton, and takes
-over with the real "done / next" state.*
+*Two agents request the same lease concurrently. One succeeds and the other
+exits with code **1**. The holder records the handoff and releases the lease.
+The second agent can then acquire it and read the updated context.*
 
 <details>
 <summary>And the full feature tour (init → sync → handoff → drift gate)</summary>
 
-![SyncytiumMD in action](./docs/assets/demo.gif)
+![SyncytiumMD in action](https://raw.githubusercontent.com/mrcbrbn5361/SyncytiumMD/main/docs/assets/demo.gif)
 
 *One `init` scaffolds `.syncytium/`, `sync` generates every tool's bridge files,
 `handoff` passes the baton, and `diff --check` fails CI the moment a generated
@@ -118,9 +117,8 @@ Two mechanisms answer "who is working right now, and where did they leave it":
 
 How strongly each command enforces it is documented precisely in
 [How much does the lock actually enforce?](#how-much-does-the-lock-actually-enforce)
-— `lock acquire` and `handoff` refuse with exit 1, `sync` warns by default and
-refuses with `enforceLock: true`. The lease coordinates agents that opt in; it
-is not a sandbox.
+— a competing lease request is refused. With `enforceLock: true`, the lease
+owner can hand off or sync under the name they used to acquire the lease.
 
 ### 3. A drift gate that can actually fail
 
@@ -197,6 +195,8 @@ generated.
 
 ## Quick start
 
+For a repo with an existing `AGENTS.md`, see the import steps below first.
+
 ```bash
 # `-p syncytium-md` makes npx run this package's `syncytium` binary
 npx -y -p syncytium-md syncytium init          # scaffold .syncytium/ (stack auto-detected)
@@ -210,6 +210,37 @@ syncytium init && syncytium sync
 
 Requires **Node.js 20+**.
 
+
+### OpenCode and Codex on Windows
+
+The project-root `AGENTS.md` can give both tools the same instructions. The
+`agents` adapter generates this file and is enabled in new workspaces. Keep
+`agents` in `enabledAdapters` in `.syncytium/syncytium.config.json`. The
+`opencode` adapter generates `AGENT.md` and `CONVENTIONS.md` for existing
+workflows that reference those files.
+[OpenCode instructions](https://opencode.ai/docs/instructions/) ·
+[Codex instructions](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
+
+If the repo has a handwritten `AGENTS.md`, run `syncytium import --dry-run`
+before the first sync. Review the list, then run `syncytium import` to copy
+the guidance into `.syncytium/rules/imported-agents.md` and regenerate the
+configured bridge files. Keep your original in Git so you can review the
+migration. In a repo with `.syncytium/`, skip `init` and use the existing configuration.
+
+In a new repo, run the following in PowerShell from the project root.
+Publish the handoff when OpenCode finishes, then start Codex in the same repo
+and check that it reads the handoff from `AGENTS.md`.
+
+```powershell
+syncytium init "MyProject" --template generic
+syncytium sync
+syncytium lock acquire --agent OpenCode
+# Complete the work in OpenCode.
+syncytium handoff --from OpenCode --to Codex --status ready_for_review --goal "Review the changes"
+syncytium lock release --agent OpenCode
+syncytium diff --check
+```
+
 ## Works with
 
 | Surface | Supported |
@@ -217,7 +248,7 @@ Requires **Node.js 20+**.
 | **Built-in adapters (11)** | Cursor · Claude Code · GitHub Copilot · Cline / Roo Code · Antigravity (Gemini) · Windsurf · Trae · OpenCode · Amazon Kiro · AGENTS.md (Codex and any AGENTS.md tool) · GEMINI.md |
 | **Any other tool** | A [custom adapter](#custom-adapters) in `syncytium.config.json` (no code) — e.g. Zed, Aider, Continue |
 | **MCP clients** | Any stdio MCP client: Claude Code, Cursor, VS Code Copilot, Cline, OpenCode, Windsurf… |
-| **Platforms** | Windows, macOS and Linux; CI verifies Ubuntu on Node 22 and 24 |
+| **Platforms** | Windows, macOS and Linux. CI runs on all three with Node 22 and 24. |
 | **As a library** | TypeScript / JavaScript (ESM): `import { SyncytiumEngine } from 'syncytium-md'` |
 
 ## What you get
@@ -226,7 +257,7 @@ Requires **Node.js 20+**.
 |---|---|
 | **11 built-in adapters** | Cursor, Claude Code, GitHub Copilot, Cline/Roo, Antigravity, Windsurf, Trae, OpenCode, Amazon Kiro, **AGENTS.md**, **GEMINI.md** |
 | **Stack-aware starters** | TypeScript, JavaScript, Python, Go, **Rust**, Java, Kotlin, PHP, Ruby, .NET, Swift, Elixir, generic |
-| **Multi-agent safety** | A lease-based workspace lock with heartbeat, a handoff baton, and a 100-entry audit trail. The lock blocks `handoff` outright and blocks `sync` when you set `enforceLock: true` (advisory warning by default — see [Enforcement](#how-much-does-the-lock-actually-enforce)) |
+| **Multi-agent coordination** | A workspace lease with heartbeat, a handoff baton and a 100-entry audit trail. Enable `enforceLock` to require the active lease holder for `handoff` and `sync`. |
 | **Drift detection** | Real unified diffs, orphan detection, and a `--check` flag that actually exits non-zero |
 | **Live 3D graph** | WebGL knowledge cosmos, vault explorer, Markdown document reader — bound to `127.0.0.1` |
 | **MCP server** | 24 tools with zod-validated inputs, honest safety annotations, built-in rate limits, and recoverable deletions |
@@ -242,7 +273,7 @@ Run `syncytium --help` for the full list.
 | Command | What it does |
 |---|---|
 | `init [name]` | Scaffold `.syncytium/`. `--template <stack>`, `--force` |
-| `sync` | Regenerate all bridge files. `-t/--target`, `--no-prune`, `-f/--force` |
+| `sync` | Regenerate bridges. `--target` requires known adapter IDs. `--agent` supplies the lease holder’s name. `--no-prune` keeps orphaned bridges. |
 | `watch` | Auto-sync on every change. `-a/--agent` also holds and renews the lock |
 | `diff` | Show drift with real patches. **`--check`** exits 1 in CI, `--full` for complete hunks |
 | `doctor` | 11 health checks, each with an actionable `fix:` hint. `--strict` |
@@ -276,32 +307,33 @@ syncytium adr remove ADR-006
 syncytium lock acquire --agent "Cursor" --goal "Refactor auth"
 syncytium lock heartbeat --agent "Cursor"    # extend the lease
 syncytium lock status
-syncytium lock release --agent "Cursor"
-
-syncytium handoff -i                          # interactive wizard
 syncytium handoff --from "Cursor" --to "Claude" \
   -s ready_for_review -g "Ship v1" -d "…" -t "…"
+syncytium lock release --agent "Cursor"
 syncytium log -n 20                           # baton audit trail
 ```
 
 ### How much does the lock actually enforce?
 
-Precisely, because "it coordinates agents" is not the same claim as "it stops
-them":
-
-| Command | Lease held by someone else |
+| Command | Behavior with an active lease |
 |---|---|
-| `lock acquire` | **Refused, exit 1** (`--force` overrides) |
-| `handoff` | **Refused, exit 1** — you release, then pass the baton |
-| `sync` | Warns by default; **refused, exit 1** with `"enforceLock": true` |
-| `watch` / the rest | Warns; the lease is advisory for them |
+| `lock acquire` | Concurrent requests by different agents grant one lease. `--force` explicitly replaces the holder. |
+| `handoff` | The holder can hand off with `--from <agent>`. With `enforceLock` enabled, other agents are refused. |
+| `sync` | The holder can sync with `--agent <agent>`. Other callers get a warning by default and an error with `enforceLock` enabled. |
+| `watch --agent <agent>` | Acquires a lease before syncing, renews it while running, and stops if it loses that lease. |
 
-`enforceLock` is **off by default on purpose**. A crashed agent must never
-freeze a workspace, so leases expire (default 30 min) and expired leases are
-stealable; hard-blocking every write by default trades one collision for a
-deadlock that needs a human. The lock coordinates agents that opt in — it is
-**not a sandbox** and does not prevent an agent that ignores it (or runs `--force`)
-from editing files. Git and your review process remain the real backstop.
+`enforceLock` defaults to `false`. Leases expire after 30 minutes by default
+and become available to other agents.
+
+A lease update can report that the workspace is busy while another command
+writes. Retry after it finishes. If a process crashed and left
+`.syncytium/memory/lock.json.lock` behind, stop all Syncytium processes for
+that workspace before removing that directory.
+
+If `handoff` reports that it saved the baton and history before bridge
+synchronization failed, fix the reported error and run `syncytium sync`.
+Add `--agent <agent>` if you still hold the lease. The retry generates the
+bridges from the saved baton.
 
 ### Guards
 
@@ -325,7 +357,7 @@ syncytium graph --compact              # hide file and tag nodes
 syncytium graph --no-open --port 4000
 ```
 
-![SyncytiumMD 3D knowledge graph](./docs/assets/graph.png)
+![SyncytiumMD 3D knowledge graph](https://raw.githubusercontent.com/mrcbrbn5361/SyncytiumMD/main/docs/assets/graph.png)
 
 *The real `syncytium graph` cosmos for a generated project: rule nodes colored
 by category, adapters, generated files, handoff and ADR nodes — click any node
@@ -438,11 +470,9 @@ const graph = await engine.getKnowledgeGraph({ category: 'ide' });
 ## FAQ
 
 **Does the lock stop another agent from editing my files?**
-No, and that is deliberate. It coordinates agents that opt in: `lock acquire`
-and `handoff` refuse while someone else holds the lease, `sync` can be made to
-refuse with `enforceLock: true`, and an agent that ignores the lease (or runs
-`--force`) is not physically blocked. The honest scope is in
-[How much does the lock actually enforce?](#how-much-does-the-lock-actually-enforce).
+The lease coordinates SyncytiumMD commands. Editors and direct filesystem
+writes still use the operating system’s permissions. See which commands honor
+the lease in [How much does the lock actually enforce?](#how-much-does-the-lock-actually-enforce).
 
 **Does SyncytiumMD send my code anywhere?**
 No. There is no telemetry and no cloud service; the context lives in your
@@ -484,8 +514,8 @@ Both assert every step's exit code, so a regression in the lease or the drift
 gate fails the recording instead of quietly producing a nicer-looking GIF.
 Needs ffmpeg + a local Chromium; see the header comment in each script.
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) and
-[`.syncytium/architecture.md`](./.syncytium/architecture.md).
+See [CONTRIBUTING.md](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/CONTRIBUTING.md) and
+[`.syncytium/architecture.md`](https://github.com/mrcbrbn5361/SyncytiumMD/blob/main/.syncytium/architecture.md).
 
 ## Story
 

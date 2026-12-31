@@ -24,6 +24,7 @@
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && tsc -p tsconfig.tests.json && node --test dist-tests/*.test.js",
+    "smoke:package": "node scripts/smoke-package.mjs",
     "test:watch": "npm run build && tsc -p tsconfig.tests.json && node --test --watch dist-tests/*.test.js",
     "verify": "npm run build && npm run typecheck && npm test",
     "release": "node scripts/release.mjs",

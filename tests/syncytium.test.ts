@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { request as httpRequest } from 'node:http';
@@ -1136,6 +1138,42 @@ describe('SyncytiumMD — full test suite', () => {
         assert.equal((await e.releaseLock('Cursor', false)).released, true);
         assert.equal((await e.getLockStatus()).locked, false);
         assert.equal((await e.releaseLock(undefined, false)).released, true, 'not locked is a no-op');
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('renew and release before init leave the workspace untouched', async () => {
+      const dir = await tmpdir('syncytium-empty-lock-');
+      try {
+        const e = new SyncytiumEngine(dir);
+        assert.equal((await e.renewLock('Cursor')).renewed, false);
+        assert.equal((await e.releaseLock('Cursor')).released, true);
+        assert.deepEqual(await fs.readdir(dir), []);
+        await e.init('First init', 'generic');
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('malformed lease data blocks writes and appears in doctor while legacy leases remain readable', async () => {
+      const dir = await tmpdir('syncytium-invalid-lock-');
+      try {
+        const e = new SyncytiumEngine(dir);
+        await e.init('Lease validation', 'generic');
+        const expiresAt = new Date(Date.now() + 60_000).toISOString();
+        await fs.writeFile(e.storage.lockPath, JSON.stringify({ locked: true, agent: 'Legacy', expiresAt }));
+        const legacy = await e.getLockStatus();
+        assert.equal(legacy.agent, 'Legacy');
+        assert.equal(legacy.leaseId, undefined);
+
+        const malformed = JSON.stringify({ locked: true, agent: 'Legacy', expiresAt: 'invalid' });
+        await fs.writeFile(e.storage.lockPath, malformed);
+        await assert.rejects(e.acquireLock('Cursor'), /Invalid .*lock\.json/);
+        await assert.rejects(e.sync(), /Invalid .*lock\.json/);
+        assert.equal(await fs.readFile(e.storage.lockPath, 'utf-8'), malformed);
+        const doctor = await e.doctor();
+        assert.equal(doctor.checks.find(check => check.id === 'lock')?.status, 'error');
       } finally {
         await fs.rm(dir, { recursive: true, force: true });
       }
@@ -2403,6 +2441,43 @@ describe('SyncytiumMD — full test suite', () => {
       }
     });
 
+    test('MCP permits strict handoff and sync only for the active lease holder', async () => {
+      const dir = await tmpdir('syncytium-mcp-lease-');
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      const { server } = createSyncytiumMcpServer(dir);
+      await server.connect(serverTransport);
+      const client = new Client({ name: 'lease-probe', version: '1.0.0' });
+      await client.connect(clientTransport);
+      try {
+        const engine = new SyncytiumEngine(dir);
+        await engine.init('MCP lease', 'generic');
+        const config = await engine.storage.loadConfig();
+        config.options.enforceLock = true;
+        await engine.storage.saveConfig(config);
+        await engine.acquireLock('MCP Agent');
+
+        const denied = await client.callTool({
+          name: 'syncytium_handoff',
+          arguments: { activeAgent: 'Other Agent', goal: 'Should not be written' }
+        });
+        assert.equal(denied.isError, true);
+        const handoff = await client.callTool({
+          name: 'syncytium_handoff',
+          arguments: { activeAgent: 'MCP Agent', goal: 'MCP owner goal' }
+        });
+        assert.notEqual(handoff.isError, true);
+        assert.match(await fs.readFile(path.join(dir, 'AGENTS.md'), 'utf-8'), /MCP owner goal/);
+        const sync = await client.callTool({ name: 'syncytium_sync', arguments: { agent: 'MCP Agent' } });
+        assert.notEqual(sync.isError, true);
+        const status = await client.callTool({ name: 'syncytium_lock_status', arguments: {} });
+        assert.deepEqual(status.structuredContent, await engine.getLockStatus());
+      } finally {
+        await client.close();
+        await server.close();
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
     test('the built-in rate limiter stops runaway loops and reports a retry delay', () => {
       let now = 1_000_000;
       const limiter = new RateLimiter(() => now);
@@ -2430,6 +2505,7 @@ describe('SyncytiumMD — full test suite', () => {
         const { stdout } = await exec(process.execPath, [cliPath, ...args], {
           cwd,
           windowsHide: true,
+          timeout: 15_000,
           env: { ...process.env, NO_COLOR: '1' }
         });
         return { stdout, code: 0 };
@@ -2438,6 +2514,198 @@ describe('SyncytiumMD — full test suite', () => {
         return { stdout: e.stdout ?? '', code: e.code ?? 1 };
       }
     }
+
+    async function waitForWatch(check: () => Promise<boolean>): Promise<void> {
+      const deadline = Date.now() + 12_000;
+      do {
+        if (await check()) return;
+        await delay(50);
+      } while (Date.now() < deadline);
+      assert.fail('Timed out waiting for watch to update its lease or bridge files');
+    }
+
+    test('strict CLI handoff permits its owner and leaves files unchanged on a foreign request', async () => {
+      const dir = await tmpdir('syncytium-cli-owner-handoff-');
+      try {
+        const engine = new SyncytiumEngine(dir);
+        await engine.init('Strict handoff', 'generic');
+        const config = await engine.storage.loadConfig();
+        config.options.enforceLock = true;
+        await engine.storage.saveConfig(config);
+        await engine.sync();
+        await engine.acquireLock('Codex');
+
+        const files = [engine.storage.handoffPath, path.join(dir, 'AGENTS.md')];
+        const original = await Promise.all(files.map(file => fs.readFile(file, 'utf-8')));
+        const history = await engine.getHandoffHistory();
+        const denied = await runCli(['handoff', '--from', 'Other', '-g', 'Denied', '--json'], dir);
+        assert.equal(denied.code, 1);
+        assert.match(denied.stdout, /locked by 'Codex'/);
+        assert.deepEqual(await Promise.all(files.map(file => fs.readFile(file, 'utf-8'))), original);
+        assert.deepEqual(await engine.getHandoffHistory(), history);
+
+        const handoff = await runCli(['handoff', '--from', 'Codex', '--to', 'Human', '-g', 'Owner goal', '--json'], dir);
+        assert.equal(handoff.code, 0, handoff.stdout);
+        assert.match(await fs.readFile(files[1], 'utf-8'), /Owner goal/);
+        const sync = await runCli(['sync', '--agent', 'Codex', '--json'], dir);
+        assert.equal(sync.code, 0, sync.stdout);
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('watch with an agent refuses a held lease before its initial sync', async () => {
+      const dir = await tmpdir('syncytium-cli-watch-block-');
+      try {
+        const engine = new SyncytiumEngine(dir);
+        await engine.init('Blocked watch', 'generic');
+        await engine.sync();
+        const { lock } = await engine.acquireLock('Existing Agent');
+        await engine.storage.saveArchitecture('# Drift for watch test');
+        const result = await runCli(['watch', '--agent', 'Watching Agent', '--json'], dir);
+        assert.equal(result.code, 1);
+        assert.match(result.stdout, /locked by 'Existing Agent'/);
+        assert.equal((await engine.getLockStatus()).leaseId, lock.leaseId);
+        assert.equal((await engine.diff()).hasDrift, true);
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('watch renews its exact lease, syncs file edits and stops without releasing a replacement', async () => {
+      const dir = await tmpdir('syncytium-cli-watch-renew-');
+      const engine = new SyncytiumEngine(dir);
+      try {
+        await engine.init('Watching agent', 'generic');
+        const config = await engine.storage.loadConfig();
+        config.options.enforceLock = true;
+        await engine.storage.saveConfig(config);
+        const child = spawn(process.execPath, [cliPath, 'watch', '--agent', 'Codex', '--lease', '0.2', '--json'], {
+          cwd: dir,
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'pipe']
+        });
+        assert.ok(child.stdout && child.stderr);
+        let stdout = '';
+        child.stdout.on('data', data => { stdout += String(data); });
+        child.stderr.resume();
+        const closed = once(child, 'close', { signal: AbortSignal.timeout(60_000) });
+        void closed.catch(() => undefined);
+        try {
+          await waitForWatch(async () => (await engine.getLockStatus()).agent === 'Codex');
+          const initial = await engine.getLockStatus();
+          await waitForWatch(async () => (await engine.getLockStatus()).expiresAt !== initial.expiresAt);
+          await delay(450);
+          assert.equal(stdout, '', 'heartbeats must not trigger a bridge sync');
+
+          await engine.storage.saveArchitecture('# Updated by file watch');
+          await waitForWatch(async () => stdout.includes('"event":"sync"') || stdout.includes('"event": "sync"'));
+          const bridge = await fs.readFile(path.join(dir, 'AGENTS.md'), 'utf-8');
+          assert.match(bridge, /Updated by file watch/);
+
+          const replaced = await engine.acquireLock('Codex', 'replacement', 30, true);
+          assert.notEqual(replaced.lock.leaseId, initial.leaseId);
+          const [code] = await closed;
+          assert.equal(code, 1, stdout);
+          assert.match(stdout, /was lost/);
+          assert.equal((await engine.getLockStatus()).leaseId, replaced.lock.leaseId);
+        } finally {
+          child.kill();
+          await closed.catch(() => undefined);
+        }
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('watch releases only its own lease on a graceful stop', async () => {
+      const dir = await tmpdir('syncytium-cli-watch-stop-');
+      const engine = new SyncytiumEngine(dir);
+      try {
+        await engine.init('Stopping watch', 'generic');
+        // Deliver SIGTERM to Node through IPC because Windows child.kill()
+        // terminates the process without invoking its registered handler.
+        const hook = 'data:text/javascript,' + encodeURIComponent(
+          "process.on('message', () => { process.disconnect(); process.emit('SIGTERM'); });"
+        );
+        const child = spawn(process.execPath, ['--import', hook, cliPath, 'watch', '--agent', 'Codex'], {
+          cwd: dir,
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'pipe', 'ipc']
+        });
+        assert.ok(child.stdout && child.stderr);
+        let stdout = '';
+        child.stdout.on('data', data => { stdout += String(data); });
+        child.stderr.resume();
+        const closed = once(child, 'close', { signal: AbortSignal.timeout(60_000) });
+        void closed.catch(() => undefined);
+        try {
+          await waitForWatch(async () => stdout.includes('Initial sync complete'));
+          assert.equal((await engine.getLockStatus()).agent, 'Codex');
+          child.send('stop');
+          const [code] = await closed;
+          assert.equal(code, 0);
+          assert.equal((await engine.getLockStatus()).locked, false);
+        } finally {
+          child.kill();
+          await closed.catch(() => undefined);
+        }
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('concurrent lock acquisition grants the lease to exactly one CLI process', async () => {
+      const dir = await tmpdir('syncytium-cli-lock-race-');
+      try {
+        const engine = new SyncytiumEngine(dir);
+        await engine.init('Lease race', 'generic');
+
+        const contenders = ['Codex', 'Agent B', 'Agent C', 'Agent D'];
+        const exits = await Promise.all(
+          contenders.map(agent => runCli(['lock', 'acquire', '--agent', agent, '--json'], dir))
+        );
+        const results = exits.map(exit => ({ ...JSON.parse(exit.stdout), code: exit.code }));
+        const winners = results.filter(result => result.acquired);
+        assert.equal(winners.length, 1);
+        const winner = winners[0];
+        assert.equal(winner.code, 0);
+        assert.equal((await engine.getLockStatus()).agent, winner.lock.agent);
+        for (const result of results.filter(result => !result.acquired)) {
+          assert.equal(result.code, 1);
+          assert.equal(result.lock.agent, winner.lock.agent);
+        }
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
+
+    test('concurrent lease requests cannot steal an abandoned transaction directory', async () => {
+      const dir = await tmpdir('syncytium-cli-lock-interrupted-');
+      const engine = new SyncytiumEngine(dir);
+      try {
+        await engine.init('Interrupted lease update', 'generic');
+        const guard = `${engine.storage.lockPath}.lock`;
+        await fs.mkdir(guard);
+        const old = new Date(Date.now() - 30_000);
+        await fs.utimes(guard, old, old);
+
+        const results = await Promise.all(['Codex', 'Agent B'].map(agent =>
+          runCli(['lock', 'acquire', '--agent', agent, '--json'], dir)
+        ));
+        for (const result of results) {
+          assert.equal(result.code, 1);
+          assert.match(JSON.parse(result.stdout).error, /lease update is busy/i);
+        }
+        assert.equal((await engine.getLockStatus()).locked, false);
+        assert.equal((await fs.stat(guard)).isDirectory(), true);
+
+        await fs.rmdir(guard);
+        assert.equal((await engine.acquireLock('Codex')).acquired, true);
+      } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+      }
+    });
 
     test('`handoff` propagates to bridge files by default (regression: --no-sync default)', async () => {
       const dir = await tmpdir('syncytium-cli-handoff-');

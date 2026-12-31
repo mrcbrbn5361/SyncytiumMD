@@ -24,17 +24,15 @@ the missing workflow pieces:
 - Handoff baton: one command writes "who's on it, what's done, what's next,
   caveats" into HANDOFF.md and propagates it into every tool's file. A
   100-entry audit trail logs every pass of the baton.
-- Lease-based lock: an agent takes a renewable lease with a heartbeat, and a
-  second agent asking for the same workspace gets a refusal with **exit 1**
-  rather than editing the same files blind. `handoff` is refused while a lease
-  is live; `sync` hard-refuses when you set `enforceLock: true` (off by default
-  — see below). Expired leases are stealable on purpose: a crashed agent must
-  never freeze a workspace.
+- Lease-based lock: when two agents request the same workspace concurrently,
+  one gets a renewable lease and the other exits with code **1**. With
+  `enforceLock: true`, the holder can sync and pass the baton under the name
+  used to take the lease. The next agent can acquire it after release or expiry.
 - CI drift gate: `syncytium diff --check` regenerates every bridge file in
   memory, compares, and exits 1 with real unified diffs if a human hand-edited
   one copy. (This flag alone has caught two "why did Cursor suddenly ignore
   our rules?" mysteries for me.)
-- MCP server with 23 tools, so agents can run all of the above themselves —
+- MCP server with 24 tools, so agents can run all of the above themselves —
   every input zod-validated, destructive tools dry-run-first, deletions
   trash-archived and restorable, rate-limits enforced server-side.
 - A local 3D knowledge graph of the whole context (127.0.0.1, rejects non-

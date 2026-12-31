@@ -35,6 +35,7 @@ export interface GenerateAllResult {
 
 export class AdapterRegistry {
   private adapters = new Map<string, AgentAdapter>();
+  private configuredAdapters = new Map<string, AgentAdapter>();
   private customIds = new Set<string>();
 
   constructor() {
@@ -56,35 +57,34 @@ export class AdapterRegistry {
   }
 
   register(adapter: AgentAdapter): void {
-    this.adapters.set(adapter.id.toLowerCase(), adapter);
+    const id = adapter.id.toLowerCase();
+    this.configuredAdapters.delete(id);
+    this.adapters.set(id, adapter);
   }
 
   /** Registers (or replaces) a user-declared adapter from the config file. */
   registerCustom(config: GenericAdapterConfig): AgentAdapter {
     const id = config.id.toLowerCase();
     const adapter = new GenericAdapter(config);
-    this.adapters.set(id, adapter);
+    this.register(adapter);
     this.customIds.add(id);
     return adapter;
   }
 
   isCustom(id: string): boolean {
-    return this.customIds.has(id.toLowerCase());
+    const key = id.toLowerCase();
+    return this.configuredAdapters.has(key) || this.customIds.has(key);
   }
 
   /** Installs every `customAdapters` entry declared in a validated config. */
   applyConfig(config: SyncytiumConfig): void {
-    for (const custom of config.customAdapters ?? []) {
-      this.registerCustom({
-        id: custom.id,
-        name: custom.name,
-        targetFile: custom.targetFile,
-        category: custom.category,
-        header: custom.header,
-        includeArchitecture: custom.includeArchitecture,
-        includeHandoff: custom.includeHandoff
-      });
-    }
+    // Keep the disk configuration separate from programmatic registrations
+    // so a long-running process forgets adapters removed from the config.
+    this.configuredAdapters = new Map(
+      (config.customAdapters ?? []).map(custom => [
+        custom.id.toLowerCase(), new GenericAdapter(custom)
+      ])
+    );
   }
 
   registerGeneric(config: GenericAdapterConfig): void {
@@ -92,11 +92,12 @@ export class AdapterRegistry {
   }
 
   get(id: string): AgentAdapter | undefined {
-    return this.adapters.get(id.toLowerCase());
+    const key = id.toLowerCase();
+    return this.configuredAdapters.get(key) ?? this.adapters.get(key);
   }
 
   list(): AgentAdapter[] {
-    return Array.from(this.adapters.values());
+    return Array.from(new Map([...this.adapters, ...this.configuredAdapters]).values());
   }
 
   async generateAll(
@@ -106,12 +107,21 @@ export class AdapterRegistry {
   ): Promise<GenerateAllResult> {
     const allFiles: GeneratedFile[] = [];
     const byAdapter: Record<string, GeneratedFile[]> = {};
-    const errors: Record<string, Error> = {};
-
-    const requested = enabledIds && enabledIds.length > 0 ? enabledIds : [...this.adapters.keys()];
-    const targetAdapters = requested
-      .map(id => this.get(id))
-      .filter((a): a is AgentAdapter => a !== undefined);
+    const requested = enabledIds && enabledIds.length > 0 ? enabledIds : this.list().map(adapter => adapter.id);
+    const targetAdapters: AgentAdapter[] = [];
+    const unresolved: Array<[string, Error]> = [];
+    // Resolve every target before invoking any adapter in fail-fast mode.
+    for (const id of requested) {
+      const adapter = this.get(id);
+      if (adapter) {
+        targetAdapters.push(adapter);
+      } else {
+        const error = new Error(`Unknown adapter: ${JSON.stringify(id)}`);
+        if (options?.continueOnError !== true) throw error;
+        unresolved.push([id, error]);
+      }
+    }
+    const errors: Record<string, Error> = Object.fromEntries(unresolved);
 
     for (const adapter of targetAdapters) {
       try {

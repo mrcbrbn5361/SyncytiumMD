@@ -18,7 +18,7 @@ A change is not done until all of these pass locally:
 ```bash
 npm run typecheck   # tsc --noEmit over src/ and tests/
 npm run build       # tsup, ESM + .d.ts
-npm test            # 129 tests, build-first + dist-tests (Node 20+)
+npm test            # build-first + dist-tests (Node 20+)
 npm run verify      # all three, in order
 ```
 
@@ -45,7 +45,7 @@ test asserts they match, and `--bump` updates both together.
 ## Definition of done
 
 - New behaviour has a test that fails without the change.
-- Public behaviour changes are reflected in `README.md` **and** `README.tr.md`.
+- Document public behaviour changes in `README.md` and `docs/readmes/README.tr.md`.
 - Architectural decisions go into `.syncytium/memory/decisions.md` via
   `syncytium adr add`.
 - The handoff baton is updated before the turn ends:

@@ -8,7 +8,7 @@ import { runMcpServer } from '../mcp/server.js';
 import { VERSION } from '../version.js';
 import { listSupportedStacks, normalizeStack } from '../core/templates.js';
 import { renderMarkdownToHtml } from '../ui/markdown.js';
-import type { DoctorReport, DiffReport, LintReport } from '../core/types.js';
+import type { DoctorReport, DiffReport, LintReport, SyncytiumLock } from '../core/types.js';
 
 // `syncytium sync | head -1` and friends close stdout while we are still
 // writing. An unhandled EPIPE would kill the process *mid-command*, which for
@@ -90,15 +90,17 @@ program
 program
   .command('sync')
   .description('Synchronize and compile rules to all configured AI tool files')
-  .option('-t, --target <adapters...>', 'Specific adapter targets (e.g. cursor claude copilot cline)')
+  .option('-t, --target <adapters...>', 'Adapter IDs (e.g. agents for OpenCode and Codex, cursor, claude)')
   .option('--no-prune', 'Keep generated files whose source rule no longer exists')
+  .option('-a, --agent <name>', 'Name of the current workspace lease holder')
   .option('-f, --force', 'Ignore an active multi-agent lock', false)
   .action(async (options) => {
     try {
       if (!jsonMode) console.log(pc.cyan('🔄 Synchronizing context across AI targets...'));
       const result = await engine.sync(options.target, {
         force: options.force,
-        noPrune: options.prune === false
+        noPrune: options.prune === false,
+        agent: options.agent
       });
       if (jsonMode) {
         emit(result);
@@ -249,51 +251,70 @@ program
   .option('-a, --agent <name>', 'Hold and auto-renew the workspace lock under this agent name')
   .option('-l, --lease <minutes>', 'Lock lease duration in minutes (default: 30)', '30')
   .action(async (options) => {
+    const signals = ['SIGINT', 'SIGTERM'] as const;
+    let stopping = false;
+    let finish: (() => void) | undefined;
+    let stop: (() => Promise<void>) | undefined;
+    let lease: SyncytiumLock | undefined;
+
+    const onSignal = (): void => {
+      stopping = true;
+      finish?.();
+    };
+    for (const signal of signals) process.on(signal, onSignal);
+
     try {
-      if (!jsonMode) {
-        console.log(pc.cyan('👁️  Syncytium Daemon watching .syncytium/ for changes...'));
-        console.log(pc.dim('Press Ctrl+C to stop.\n'));
-      }
-
-      const initResult = await engine.sync();
-      if (!jsonMode) {
-        console.log(
-          pc.green(`Initial sync complete (${initResult.count} files in ${initResult.elapsedMs}ms). Watching...`)
-        );
-      }
-
-      if (options.agent) {
-        const lease = parseInt(options.lease, 10) || 30;
-        const lock = await engine.acquireLock(options.agent, 'watch daemon', lease, true);
-        if (!jsonMode) console.log(pc.dim(lock.message));
-      }
-
-      const stop = engine.watch({
-        onChange: result => {
-          if (jsonMode) {
-            emit({ event: 'sync', at: new Date().toISOString(), ...result });
-            return;
+      try {
+        const duration = Number(options.lease);
+        if (options.agent) {
+          if (!(await engine.storage.exists())) {
+            throw new Error('Syncytium is not initialized. Run `syncytium init` first.');
           }
-          const time = new Date().toLocaleTimeString();
-          const pruned = result.pruned.length > 0 ? `, ${result.pruned.length} pruned` : '';
-          console.log(
-            `${pc.dim(`[${time}]`)} ${pc.green('⚡ Auto-synchronized:')} ${result.paths.length} files updated${pruned}.`
-          );
-        },
-        onError: err => console.error(pc.red('Auto-sync failed:'), err.message)
-      });
+          const acquired = await engine.acquireLock(options.agent, 'watch daemon', duration, false, { exclusive: true });
+          if (!acquired.acquired) throw new Error(acquired.message);
+          lease = acquired.lock;
+          if (!jsonMode) console.log(pc.dim(acquired.message));
+        }
+        if (stopping) return;
 
-      const shutdown = async (): Promise<void> => {
-        await stop();
-        if (options.agent) await engine.releaseLock(options.agent, true);
-        process.exit(0);
-      };
-      process.once('SIGINT', shutdown);
-      process.once('SIGTERM', shutdown);
+        if (!jsonMode) console.log(pc.cyan('Watching .syncytium/ for changes. Press Ctrl+C to stop.'));
+        const initial = await engine.sync(undefined, { watchLease: lease });
+        if (stopping) return;
 
-      await new Promise(() => {});
+        await new Promise<void>((resolve, reject) => {
+          finish = resolve;
+          stop = engine.watch({
+            lease,
+            lockLeaseMinutes: duration,
+            onChange: result => {
+              if (jsonMode) {
+                emit({ event: 'sync', at: new Date().toISOString(), ...result });
+                return;
+              }
+              const time = new Date().toLocaleTimeString();
+              const pruned = result.pruned.length > 0 ? `, ${result.pruned.length} pruned` : '';
+              console.log(
+                `${pc.dim(`[${time}]`)} ${pc.green('⚡ Auto-synchronized:')} ${result.paths.length} files updated${pruned}.`
+              );
+            },
+            onError: err => console.error(pc.red('Auto-sync failed:'), err.message),
+            onLeaseLost: reject
+          });
+          if (!jsonMode) {
+            console.log(pc.green(`Initial sync complete (${initial.count} files in ${initial.elapsedMs}ms). Watching...`));
+          }
+        });
+      } finally {
+        try {
+          await stop?.();
+        } finally {
+          if (lease) await engine.releaseLock(lease.agent, false, lease);
+        }
+      }
     } catch (err) {
       fail(err, 'Watcher failed');
+    } finally {
+      for (const signal of signals) process.off(signal, onSignal);
     }
   });
 

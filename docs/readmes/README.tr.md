@@ -18,11 +18,11 @@ altyapısıdır.*
 
 ---
 
-![İki ajan çarpışıyor; kiralama ikinci reddediyor](../assets/collision.gif)
-*Bu aracın var olduğu gerçek arıza durumu: Cursor çalışma alanını tutuyor, Claude
-Code istiyor ve aynı dosyaları sessizce düzenlemek yerine **`🚫` + exit 1**
-alıyor. Sonra kirayı kimin tuttuğunu okuyor, sopayı bekliyor ve gerçek
-"yapıldı / sıradaki" durumuyla devralıyor.*
+![İki ajanın eşzamanlı kilit isteği](../assets/collision.gif)
+
+*İki ajan aynı anda kilit istiyor. Biri kilidi alıyor, diğeri **1** çıkış
+koduyla reddediliyor. Kilit sahibi devri kaydedip kilidi bırakıyor.
+İkinci ajan ardından kilidi alıp güncel bağlamı okuyabiliyor.*
 
 <details>
 <summary>Tam özellik turunu gör (init → sync → handoff → sapma kapısı)</summary>
@@ -117,9 +117,8 @@ inceleyebilirsiniz ve her ajan aynı metni okur.
 
 Her komutun bunu ne kadar zorladığı [Kilit gerçekte ne kadar
 zorluyor?](#kilit-gerçekte-ne-kadar-zorluyor) bölümünde net olarak yazıyor:
-`lock acquire` ve `handoff` exit 1 ile reddeder, `sync` varsayılanında uyarır ve
-`enforceLock: true` ile reddeder. Kira, ona uymayı seçen ajanları koordine eder;
-bir kum havuzu değildir.
+Rakip kilit isteği reddedilir. `enforceLock: true` iken kirayı tutan ajan,
+kilidi aldığı adı kullanarak devir veya senkronizasyon yapabilir.
 
 ### 3. Gerçekten düşebilen bir sapma kapısı
 
@@ -195,6 +194,8 @@ kullanın — ve `syncytium import` onların ürettiklerini memnuniyetle devral�
 
 ## Hızlı başlangıç
 
+Depoda bir `AGENTS.md` varsa önce aşağıdaki içe aktarma adımlarını izle.
+
 ```bash
 # `-p syncytium-md`, npx'in bu paketin `syncytium` ikili dosyasını çalıştırmasını sağlar
 npx -y -p syncytium-md syncytium init          # .syncytium/ iskeletini oluştur (stack algılanır)
@@ -208,6 +209,38 @@ syncytium init && syncytium sync
 
 **Node.js 20+** gerekir.
 
+
+### Windows'ta OpenCode ve Codex
+
+Proje kökündeki `AGENTS.md` iki araca da aynı talimatları verir. Yeni çalışma
+alanlarında etkin gelen `agents` adaptörü bu dosyayı üretir.
+`.syncytium/syncytium.config.json` dosyasındaki `enabledAdapters` listesinde
+`agents` kalsın. `opencode` adaptörü, bu dosyaları kullanan mevcut iş akışları
+için `AGENT.md` ve `CONVENTIONS.md` üretir.
+[OpenCode talimatları](https://opencode.ai/docs/instructions/) ·
+[Codex talimatları](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
+
+Depoda elle yazılmış bir `AGENTS.md` varsa ilk senkronizasyondan önce
+`syncytium import --dry-run` çalıştır. Listeyi inceleyip `syncytium import`
+komutuyla talimatları `.syncytium/rules/imported-agents.md` dosyasına aktar ve
+yapılandırılmış köprü dosyalarını yeniden üret. Geçişi inceleyebilmek için
+orijinal dosyayı Git'te sakla. `.syncytium/` zaten varsa `init` adımını atla
+ve mevcut yapılandırmayı kullan.
+
+Yeni bir depoda PowerShell'i proje kökünde açıp aşağıdaki komutları kullan.
+OpenCode işi bitirdiğinde devri kaydet, ardından Codex'i aynı depoda başlat
+ve devri `AGENTS.md` dosyasından okuduğunu kontrol et.
+
+```powershell
+syncytium init "MyProject" --template generic
+syncytium sync
+syncytium lock acquire --agent OpenCode
+# İşi OpenCode'da tamamla.
+syncytium handoff --from OpenCode --to Codex --status ready_for_review --goal "Değişiklikleri incele"
+syncytium lock release --agent OpenCode
+syncytium diff --check
+```
+
 ## Nelerle çalışır
 
 | Yüzey | Desteklenen |
@@ -215,7 +248,7 @@ syncytium init && syncytium sync
 | **Hazır adaptörler (11)** | Cursor · Claude Code · GitHub Copilot · Cline / Roo Code · Antigravity (Gemini) · Windsurf · Trae · OpenCode · Amazon Kiro · AGENTS.md (Codex ve her AGENTS.md aracı) · GEMINI.md |
 | **Diğer her araç** | `syncytium.config.json` içinde [özel adaptör](#özel-adaptörler) (kod yok) — ör. Zed, Aider, Continue |
 | **MCP istemcileri** | Her stdio MCP istemcisi: Claude Code, Cursor, VS Code Copilot, Cline, OpenCode, Windsurf… |
-| **Platformlar** | Windows, macOS ve Linux; CI, Ubuntu üzerinde Node 22 ve 24 doğrular |
+| **Platformlar** | Windows, macOS ve Linux. CI üçünde de Node 22 ve 24 ile çalışır. |
 | **Kütüphane olarak** | TypeScript / JavaScript (ESM): `import { SyncytiumEngine } from 'syncytium-md'` |
 
 ## Neler var
@@ -224,7 +257,7 @@ syncytium init && syncytium sync
 |---|---|
 | **11 hazır adaptör** | Cursor, Claude Code, GitHub Copilot, Cline/Roo, Antigravity, Windsurf, Trae, OpenCode, Amazon Kiro, **AGENTS.md**, **GEMINI.md** |
 | **Stack farkındalıklı şablonlar** | TypeScript, JavaScript, Python, Go, **Rust**, Java, Kotlin, PHP, Ruby, .NET, Swift, Elixir, genel |
-| **Çoklu ajan güvenliği** | Kalp atışı olan kiralama tabanlı çalışma alanı kilidi, handoff sopası, 100 kayıtlık denetim izi. Kilit `handoff`'u doğrudan engeller; `enforceLock: true` ayarladığında `sync`'i de engeller (varsayılanında uyarı verir — bkz. [Zorlama kapsamı](#kilit-gerçekte-ne-kadar-zorluyor)) |
+| **Çoklu ajan koordinasyonu** | Yenilenebilir çalışma alanı kirası, devir kaydı ve 100 kayıtlık işlem geçmişi. `enforceLock` açıkken devir ve senkronizasyon kirayı tutan ajanın adıyla yapılır. |
 | **Sapma tespiti** | Gerçek unified diff'ler, sahipsiz dosya tespiti ve CI'da gerçekten hata kodu döndüren `--check` |
 | **Canlı 3D grafik** | WebGL bilgi kozmosu, vault gezgini, Markdown belge okuyucu — `127.0.0.1`'e bağlı |
 | **MCP sunucusu** | zod doğrulamalı girdi, dürüst güvenlik etiketleri, yerleşik hız sınırları ve geri alınabilir silmeler ile 24 araç |
@@ -240,7 +273,7 @@ Tam liste için `syncytium --help`.
 | Komut | Ne yapar |
 |---|---|
 | `init [ad]` | `.syncytium/` iskeleti. `--template <stack>`, `--force` |
-| `sync` | Tüm köprü dosyalarını yeniden üret. `-t/--target`, `--no-prune`, `-f/--force` |
+| `sync` | Köprüleri üretir. `--target` geçerli adaptör kimlikleri ister. `--agent` kirayı tutan ajanın adını belirtir. `--no-prune` sahipsiz köprüleri korur. |
 | `watch` | Her değişiklikte otomatik senkron. `-a/--agent` ayrıca kilidi tutar ve uzatır |
 | `diff` | Gerçek yamalarıyla sapmayı göster. **`--check`** CI'da 1 döner, `--full` tam hunk'ları verir |
 | `doctor` | Uygulanabilir `fix:` ipuçlarıyla 11 sağlık kontrolü. `--strict` |
@@ -274,33 +307,33 @@ syncytium adr remove ADR-006
 syncytium lock acquire --agent "Cursor" --goal "Auth refactor"
 syncytium lock heartbeat --agent "Cursor"    # kirayı uzat
 syncytium lock status
-syncytium lock release --agent "Cursor"
-
-syncytium handoff -i                          # etkileşimli sihirbaz
 syncytium handoff --from "Cursor" --to "Claude" \
   -s ready_for_review -g "v1'i çıkar" -d "…" -t "…"
+syncytium lock release --agent "Cursor"
 syncytium log -n 20                           # sopa denetim izi
 ```
 
 ### Kilit gerçekte ne kadar zorluyor?
 
-Net söylemek lazım, çünkü "ajanları koordine eder" ile "ajanları durdurur" aynı
-iddia değil:
-
-| Komut | Kirayı başka bir ajan tutarken |
+| Komut | Aktif kira varken davranış |
 |---|---|
-| `lock acquire` | **Reddedilir, exit 1** (`--force` aşar) |
-| `handoff` | **Reddedilir, exit 1** — önce bırakır, sonra sopayı devredersin |
-| `sync` | Varsayılanında uyarır; `"enforceLock": true` ile **reddedilir, exit 1** |
-| `watch` / diğerleri | Uyarır; kiralama onlar için tavsiye niteliğinde |
+| `lock acquire` | Farklı ajanların eşzamanlı isteklerinden biri başarılı olur. `--force` ile devir açıkça zorlanabilir. |
+| `handoff` | Kirayı tutan ajan `--from <ajan>` ile işi devredebilir. `enforceLock` açıkken diğer ajanlar reddedilir. |
+| `sync` | Kirayı tutan ajan `--agent <ajan>` ile senkronizasyon yapabilir. Diğer çağrılar varsayılan ayarda uyarı, `enforceLock` açıkken hata alır. |
+| `watch --agent <ajan>` | İlk senkronizasyondan önce kirayı alır, çalışırken yeniler ve kirayı kaybederse durur. |
 
-`enforceLock` **bilerek varsayılanında kapalı**. Çöken bir ajan çalışma alanını
-donduramamalı; bu yüzden kiralar dolar (varsayılan 30 dk) ve süresi dolan kiralı
-alınabilir. Varsayılanında her yazmayı sert kilitlemek, bir çarpışma karşılığında
-insan gerektiren bir kilitlenmeyle takas edilir. Kilit, ona uymayı seçen ajanları
-koordine eder — bir **kum havuzu değildir** ve onu yok sayan (veya `--force`
-kullanan) bir ajanın dosya düzenlemesini engellemez. Gerçek güvence hâlâ git ve
-kod inceleme sürecindir.
+`enforceLock` varsayılan olarak kapalıdır. Kira varsayılan olarak 30 dakika
+sonra dolar ve başka bir ajan tarafından alınabilir.
+
+Başka bir komut kilit kaydını güncellerken çalışma alanı meşgul görünebilir.
+Komut bitince yeniden dene. Çöken bir süreç `.syncytium/memory/lock.json.lock`
+dizinini bıraktıysa dizini kaldırmadan önce o çalışma alanındaki tüm Syncytium
+süreçlerini durdur.
+
+`handoff` devir durumunu ve geçmişi kaydettiğini, köprü senkronizasyonunun
+yarıda kaldığını bildirirse hatayı giderip `syncytium sync` çalıştır. Kilit
+hâlâ sendeyse `--agent <ajan>` ekle. Komut köprüleri kayıtlı devir durumundan
+üretir.
 
 ### Koruma katmanı
 
@@ -436,12 +469,9 @@ const graph = await engine.getKnowledgeGraph({ category: 'ide' });
 ## SSS
 
 **Kilit, başka bir ajanın dosyalarımı düzenlemesini engeller mi?**
-Hayır ve bu bilerek böyle. Ona uymayı seçen ajanları koordine eder: başkası
-kirayı tutarken `lock acquire` ve `handoff` reddeder, `sync` ise
-`enforceLock: true` ile reddedecek şekilde ayarlanabilir; kirayı yok sayan
-(veya `--force` kullanan) bir ajan fiziksel olarak engellenmez. Dürüst kapsam
-[Kilit gerçekte ne kadar zorluyor?](#kilit-gerçekte-ne-kadar-zorluyor)
-bölümünde.
+Kira, SyncytiumMD komutlarını koordine eder. Editörler ve doğrudan dosya
+yazımları işletim sisteminin izinlerine tabidir. Komutların davranışı
+[Kilit gerçekte ne kadar zorluyor?](#kilit-gerçekte-ne-kadar-zorluyor) bölümünde.
 
 **SyncytiumMD kodumu bir yere gönderir mi?**
 Hayır. Telemetri yok, bulut servisi yok; bağlam deponuzda yaşar ve arayüz
