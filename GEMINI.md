@@ -10,22 +10,23 @@
 > Source of truth: `.syncytium/` - edit that, then run `syncytium sync`.
 
 ### 🤝 Live Handoff Status
-- **Active Agent:** `opencode` (Next: `Human`)
+- **Active Agent:** `codex` (Next: `Human`)
 - **Status:** `READY_FOR_REVIEW`
-- **Current Goal:** Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show HN; then launch
+- **Current Goal:** Review the lease and handoff PR with its Linux and macOS CI results
 - **Pending Tasks:**
+  - [ ] Review the PR and its CI results before merge. Schedule the release separately.
   - [ ] Start daily HN commenting today - target the 573-point Ask HN 'What's your current AI agentic setup?' (item?id=50366117) with a genuine no-links setup comment; eyeball docs/assets/collision.gif (528KB) then commit it together with the regenerated bridge files; after 7-10 days of warm-up and >=2-week-old account, post Show HN Tue-Thu 14:00-15:00 UTC
 - **Recently Touched:**
-  - `.github/workflows/release.yml`
-  - `.github/dependabot.yml`
-  - `scripts/build-discovery.mjs`
-  - `.github/workflows/discoverability.yml`
   - `docs/launch/awesome-lists.md`
   - `docs/release-notes/v0.3.2.md`
   - `scripts/record-collision-demo.mjs`
   - `docs/assets/collision.gif`
+  - `docs/development-roadmap.md`
+  - `src/adapters/registry.ts`
+  - `tests/cli.test.ts`
+  - `scripts/smoke-package.mjs`
 - **Notes:** Verified 2026-11-17: Glama's 'rated B' is a maintainer-claimed MAINTENANCE grade; quality=not graded and Glama states 'This server cannot be deployed', so a local stdio server can never get a Glama quality score. Do not re-add the badge to #14698 and do not treat a Glama evaluation as a dependency. #14698 now awaits the owner's choice; nothing else to do there.
-- **Last Updated:** 2026-11-17T15:20:55.458Z
+- **Last Updated:** 2026-12-31T10:35:09.601Z
 
 
 ---
@@ -75,12 +76,12 @@ visual knowledge graph.
 | `src/core/engine.ts` | Orchestrator: init, sync, diff, doctor, lint, handoff, lock, graph, UI server, watch |
 | `src/adapters/base.ts` | Shared compile helpers, rule-id sanitising, user-section preservation |
 | `src/adapters/registry.ts` | Adapter registry, containment-checked writes, banner-only cleanup |
-| `src/adapters/builtin/` | 11 built-in adapters + `GenericAdapter` for config-declared tools |
+| `src/adapters/builtin/` | Built-in adapters and `GenericAdapter` for config-declared tools |
 | `src/ui/markdown.ts` | Canonical Markdown → HTML renderer (injected into the browser bundle) |
 | `src/ui/template.ts` | Obsidian Studio HTML: 3D graph, vault explorer, document reader |
-| `src/mcp/server.ts` | 24 MCP tools, every input zod-validated, output token-budgeted |
+| `src/mcp/server.ts` | MCP tools with Zod validation and output budgets |
 | `src/mcp/safety.ts` | Tool annotations, per-tool rate limits, effect classification |
-| `src/cli/index.ts` | 22 CLI commands with a global `--json` mode |
+| `src/cli/index.ts` | CLI commands with a global `--json` mode |
 
 ## Engine API
 
@@ -133,7 +134,7 @@ it with GitHub OIDC; no credential is stored in the repository.
 ## Directory Layout
 
 - `src/` — source code and adapters
-- `tests/syncytium.test.ts` — 123 tests, build-first (`npm run build && tsc -p tsconfig.tests.json && node --test dist-tests/*.test.js`)
+- `tests/` — unit and integration tests run by `npm test` against the built distribution
 - `scripts/release.mjs` — verify → publish → CDN-poll → global install
 - `.syncytium/` — single source of truth
   - `rules/` — canonical, stack-aware rules
@@ -209,7 +210,7 @@ A change is not done until all of these pass locally:
 ```bash
 npm run typecheck   # tsc --noEmit over src/ and tests/
 npm run build       # tsup, ESM + .d.ts
-npm test            # 129 tests, build-first + dist-tests (Node 20+)
+npm test            # build-first + dist-tests (Node 20+)
 npm run verify      # all three, in order
 ```
 
@@ -236,7 +237,7 @@ test asserts they match, and `--bump` updates both together.
 ## Definition of done
 
 - New behaviour has a test that fails without the change.
-- Public behaviour changes are reflected in `README.md` **and** `README.tr.md`.
+- Document public behaviour changes in `README.md` and `docs/readmes/README.tr.md`.
 - Architectural decisions go into `.syncytium/memory/decisions.md` via
   `syncytium adr add`.
 - The handoff baton is updated before the turn ends:
@@ -303,7 +304,7 @@ test asserts they match, and `--bump` updates both together.
 - **[ADR-003] Lease-Based Multi-Agent Collision Prevention Lock:** Introduce syncytium lock with time-expiring leases (e.g. 30-45 minutes) stored in .syncytium/memory/lock.json. _(accepted, 2026-09-19)_
 - **[ADR-004] Automated Release Pipeline with NPM CDN Replication Polling:** Implement scripts/release.mjs (npm run release) which verifies tests, publishes, polls npm view with exponential backoff until live, and then installs globally. _(accepted, 2026-09-19)_
 - **[ADR-005] High-Performance 3D Knowledge Galaxy with Physics Sleep & Geometry Pooling:** Implement Three.js unit sphere geometry and material caching/pooling, simulation alpha decay with auto-sleeping (0% idle CPU load), LOD lazy text sprite generation, floating hover tooltips, and compact view mode (--compact, --no-files, --no-tags). _(accepted, 2026-09-19)_
-- _…and 11 more in `.syncytium/memory/decisions.md`_
+- _…and 13 more in `.syncytium/memory/decisions.md`_
 
 ## Working Agreement
 1. Read `.syncytium/HANDOFF.md` first: it holds the live goal and pending tasks.

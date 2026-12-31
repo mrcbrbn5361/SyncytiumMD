@@ -3,6 +3,7 @@ import path from 'node:path';
 import http from 'node:http';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import chokidar from 'chokidar';
 import pc from 'picocolors';
 import matter from 'gray-matter';
@@ -54,6 +55,28 @@ const MAX_TOUCHED_FILES = 60;
 
 /** Maximum entries returned by `/api/list` so a huge directory cannot hang the UI. */
 const LIST_ENTRY_LIMIT = 500;
+
+interface SyncOptions {
+  force?: boolean;
+  noPrune?: boolean;
+  agent?: string;
+  /** Exact lease held by a running watcher. */
+  watchLease?: SyncytiumLock;
+}
+
+function isSameLease(current: SyncytiumLock, expected: SyncytiumLock): boolean {
+  if (!current.locked || !expected.locked) return false;
+  if (current.leaseId || expected.leaseId) return current.leaseId === expected.leaseId;
+  // A previously written lease has no ID until it is acquired again.
+  return current.agent === expected.agent && current.acquiredAt === expected.acquiredAt &&
+    current.host === expected.host && current.pid === expected.pid;
+}
+
+class WatchLeaseLostError extends Error {
+  constructor(agent: string | undefined) {
+    super(`Workspace lease for '${agent ?? 'watch'}' was lost. The watcher stopped.`);
+  }
+}
 
 /** Files that must never be served by the local UI server, even in-root. */
 const SENSITIVE_FILE_SUFFIXES = ['.pem', '.key', '.p12', '.pfx', '.keystore', '.jks', '.asc', '.gpg'];
@@ -291,9 +314,9 @@ export class SyncytiumEngine {
   }
 
   /** Warns or blocks when a different agent currently holds the workspace lease. */
-  private async assertLockAvailable(action: string, enforce: boolean): Promise<string | undefined> {
+  private async assertLockAvailable(action: string, enforce: boolean, agent?: string): Promise<string | undefined> {
     const lock = await this.getLockStatus();
-    if (!lock.locked || lock.isExpired) return undefined;
+    if (!lock.locked || lock.isExpired || (agent && lock.agent === agent)) return undefined;
     const holder = lock.agent || 'another agent';
     if (enforce) {
       throw new Error(
@@ -304,25 +327,42 @@ export class SyncytiumEngine {
     return `Warning: workspace lock is held by '${holder}' (expires ${lock.expiresAt}); ${action} anyway.`;
   }
 
-  async sync(adapterFilter?: string[], options?: { force?: boolean; noPrune?: boolean }): Promise<SyncResult> {
-    const startTime = performance.now();
-
+  async sync(adapterFilter?: string[], options?: SyncOptions): Promise<SyncResult> {
     if (!(await this.storage.exists())) {
-      throw new Error('Syncytium is not initialized. Run `syncytium init` first.');
+      throw new Error('Syncytium is not initialized. Run \`syncytium init\` first.');
     }
 
     const config = await this.storage.loadConfig();
+    const lease = options?.watchLease;
+    const sync = async (): Promise<SyncResult> => {
+      if (lease) {
+        const current = await this.getLockStatus();
+        if (current.isExpired || !isSameLease(current, lease)) throw new WatchLeaseLostError(lease.agent);
+      }
+      return this.syncFiles(config, adapterFilter, lease ? { ...options, agent: lease.agent } : options);
+    };
+    if (lease || (config.options.enforceLock && options?.force !== true)) {
+      return this.storage.withLockUpdate(sync);
+    }
+    return sync();
+  }
+
+  private async syncFiles(
+    config: SyncytiumConfig,
+    adapterFilter?: string[],
+    options?: SyncOptions
+  ): Promise<SyncResult> {
+    const startTime = performance.now();
     const lockWarning = await this.assertLockAvailable(
       'sync',
-      config.options.enforceLock && options?.force !== true
+      config.options.enforceLock && options?.force !== true,
+      options?.agent
     );
     if (lockWarning) console.error(pc.yellow(lockWarning));
 
     const context = await this.storage.loadCanonicalContext();
-    const targets =
-      adapterFilter && adapterFilter.length > 0
-        ? adapterFilter
-        : await this.resolveAdapters(config);
+    const configuredTargets = await this.resolveAdapters(config);
+    const targets = adapterFilter?.length ? adapterFilter : configuredTargets;
 
     const { files } = await this.registry.generateAll(context, targets);
     const ignores = await this.storage.loadIgnorePatterns();
@@ -402,10 +442,8 @@ export class SyncytiumEngine {
 
     const config = await this.storage.loadConfig();
     const context = await this.storage.loadCanonicalContext();
-    const targets =
-      adapterFilter && adapterFilter.length > 0
-        ? adapterFilter
-        : await this.resolveAdapters(config);
+    const configuredTargets = await this.resolveAdapters(config);
+    const targets = adapterFilter?.length ? adapterFilter : configuredTargets;
 
     const { files } = await this.registry.generateAll(context, targets);
     const ignores = await this.storage.loadIgnorePatterns();
@@ -550,7 +588,8 @@ export class SyncytiumEngine {
     }
 
     // 2. Unknown adapters.
-    const unknown = config.enabledAdapters.filter(id => !this.registry.get(id));
+    const enabledAdapters = await this.resolveAdapters(config);
+    const unknown = enabledAdapters.filter(id => !this.registry.get(id));
     if (unknown.length > 0) {
       checks.push({
         id: 'adapters',
@@ -693,21 +732,30 @@ export class SyncytiumEngine {
     }
 
     // 7. Multi-agent lock.
-    const lock = await this.getLockStatus();
-    if (lock.locked && !lock.isExpired) {
+    try {
+      const lock = await this.getLockStatus();
+      if (lock.locked && !lock.isExpired) {
+        checks.push({
+          id: 'lock',
+          name: 'Multi-Agent Lock',
+          status: 'warn',
+          message: `Locked by '${lock.agent || 'unknown'}' until ${lock.expiresAt}${lock.goal ? ` — ${lock.goal}` : ''}.`,
+          fix: `syncytium lock release --agent "${lock.agent}"`
+        });
+      } else {
+        checks.push({
+          id: 'lock',
+          name: 'Multi-Agent Lock',
+          status: 'ok',
+          message: lock.locked ? 'Previous lock has expired and is free to take.' : 'Unlocked — no agent holds the lease.'
+        });
+      }
+    } catch (err) {
       checks.push({
         id: 'lock',
         name: 'Multi-Agent Lock',
-        status: 'warn',
-        message: `Locked by '${lock.agent || 'unknown'}' until ${lock.expiresAt}${lock.goal ? ` — ${lock.goal}` : ''}.`,
-        fix: `syncytium lock release --agent "${lock.agent}"`
-      });
-    } else {
-      checks.push({
-        id: 'lock',
-        name: 'Multi-Agent Lock',
-        status: 'ok',
-        message: lock.locked ? 'Previous lock has expired and is free to take.' : 'Unlocked — no agent holds the lease.'
+        status: 'error',
+        message: (err as Error).message
       });
     }
 
@@ -809,65 +857,79 @@ export class SyncytiumEngine {
     force?: boolean;
     dryRun?: boolean;
   }): Promise<HandoffState> {
-    const current = await this.storage.loadHandoff();
     const config = await this.storage.loadConfig();
-    if (config.options.enforceLock && params.force !== true) {
-      await this.assertLockAvailable('handoff', true);
-    }
+    const enforceLock = config.options.enforceLock && params.force !== true;
+    const write = async (): Promise<HandoffState> => {
+      const current = await this.storage.loadHandoff();
+      if (enforceLock) await this.assertLockAvailable('handoff', true, params.activeAgent);
 
-    const previousAgent = current.activeAgent;
-    const status = params.status
-      ? HandoffStatusSchema.parse(params.status)
-      : current.status;
+      const previousAgent = current.activeAgent;
+      const status = params.status
+        ? HandoffStatusSchema.parse(params.status)
+        : current.status;
 
-    const completedWork = params.completed
-      ? dedupe([...current.completedWork, ...params.completed]).slice(-MAX_COMPLETED_WORK)
-      : current.completedWork;
+      const completedWork = params.completed
+        ? dedupe([...current.completedWork, ...params.completed]).slice(-MAX_COMPLETED_WORK)
+        : current.completedWork;
 
-    const updated: HandoffState = {
-      activeAgent: params.activeAgent || current.activeAgent,
-      nextAgent:
-        params.nextAgent === null
-          ? undefined
-          : params.nextAgent !== undefined
-            ? params.nextAgent
-            : current.nextAgent,
-      status,
-      goal: params.goal ?? current.goal,
-      completedWork,
-      pendingTasks: params.pending ?? current.pendingTasks,
-      touchedFiles: params.touchedFiles
-        ? dedupe([...current.touchedFiles, ...params.touchedFiles]).slice(-MAX_TOUCHED_FILES)
-        : current.touchedFiles,
-      contextNotes: params.notes ?? current.contextNotes,
-      lastUpdated: new Date().toISOString()
+      const updated: HandoffState = {
+        activeAgent: params.activeAgent || current.activeAgent,
+        nextAgent:
+          params.nextAgent === null
+            ? undefined
+            : params.nextAgent !== undefined
+              ? params.nextAgent
+              : current.nextAgent,
+        status,
+        goal: params.goal ?? current.goal,
+        completedWork,
+        pendingTasks: params.pending ?? current.pendingTasks,
+        touchedFiles: params.touchedFiles
+          ? dedupe([...current.touchedFiles, ...params.touchedFiles]).slice(-MAX_TOUCHED_FILES)
+          : current.touchedFiles,
+        contextNotes: params.notes ?? current.contextNotes,
+        lastUpdated: new Date().toISOString()
+      };
+
+      if (params.dryRun) {
+        return updated;
+      }
+
+      await this.storage.writeHandoff(updated);
+
+      await this.storage.recordHandoffHistory({
+        id: `HND-${Date.now().toString(36).toUpperCase()}`,
+        timestamp: updated.lastUpdated,
+        // The baton *leaves* the previously active agent.
+        fromAgent: previousAgent,
+        toAgent: updated.activeAgent,
+        status: updated.status,
+        goal: updated.goal,
+        tasksDone: params.completed ?? [],
+        nextTasks: updated.pendingTasks,
+        activeFiles: params.touchedFiles ?? [],
+        notes: params.notes
+      });
+
+      if (params.autoSync !== false) {
+        try {
+          await this.syncFiles(config, undefined, { force: params.force, agent: params.activeAgent });
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error);
+          throw new Error(
+            'Handoff and history were saved. Bridge synchronization did not finish. ' +
+            'Resolve the reported error and run syncytium sync to complete the handoff ' +
+            '(pass --agent with the lease holder name if required). ' + detail,
+            { cause: error }
+          );
+        }
+      }
+
+      return updated;
     };
 
-    if (params.dryRun) {
-      return updated;
-    }
-
-    await this.storage.writeHandoff(updated);
-
-    await this.storage.recordHandoffHistory({
-      id: `HND-${Date.now().toString(36).toUpperCase()}`,
-      timestamp: updated.lastUpdated,
-      // The baton *leaves* the previously active agent.
-      fromAgent: previousAgent,
-      toAgent: updated.activeAgent,
-      status: updated.status,
-      goal: updated.goal,
-      tasksDone: params.completed ?? [],
-      nextTasks: updated.pendingTasks,
-      activeFiles: params.touchedFiles ?? [],
-      notes: params.notes
-    });
-
-    if (params.autoSync !== false) {
-      await this.sync(undefined, { force: params.force });
-    }
-
-    return updated;
+    // Keep the owner check and bridge propagation in the same lease update window.
+    return enforceLock && !params.dryRun ? this.storage.withLockUpdate(write) : write();
   }
 
   async getHandoffHistory(limit: number = 10): Promise<HandoffHistoryEntry[]> {
@@ -1817,7 +1879,8 @@ fi
     agent: string,
     goal?: string,
     leaseMinutes: number = 30,
-    force = false
+    force = false,
+    options?: { exclusive?: boolean }
   ): Promise<{ acquired: boolean; lock: SyncytiumLock; message: string }> {
     if (!agent || !agent.trim()) {
       throw new Error('An agent name is required to acquire the lock (use --agent).');
@@ -1826,75 +1889,103 @@ fi
       throw new Error('Lock lease must be a positive number of minutes.');
     }
 
-    const current = await this.storage.loadLock();
-    const now = Date.now();
+    return this.storage.withLockUpdate(async () => {
+      const current = await this.storage.loadLock();
+      const now = Date.now();
 
-    if (current.locked && current.expiresAt && !force) {
-      const expires = new Date(current.expiresAt).getTime();
-      if (now < expires && current.agent && current.agent !== agent) {
-        return {
-          acquired: false,
-          lock: current,
-          message: `Workspace is currently locked by '${current.agent}' until ${current.expiresAt}. Use --force to override if necessary.`
-        };
+      if (current.locked && current.expiresAt && !force) {
+        const expires = new Date(current.expiresAt).getTime();
+        if (now < expires && (options?.exclusive || current.agent !== agent)) {
+          return {
+            acquired: false,
+            lock: current,
+            message: `Workspace is currently locked by '${current.agent}' until ${current.expiresAt}. Use --force to override if necessary.`
+          };
+        }
       }
-    }
 
-    const lock: SyncytiumLock = {
-      locked: true,
-      agent,
-      goal: goal || current.goal || '',
-      acquiredAt: new Date(now).toISOString(),
-      expiresAt: new Date(now + leaseMinutes * 60 * 1000).toISOString(),
-      host: os.hostname(),
-      pid: process.pid
-    };
+      const lock: SyncytiumLock = {
+        locked: true,
+        leaseId: randomUUID(),
+        agent,
+        goal: goal || current.goal || '',
+        acquiredAt: new Date(now).toISOString(),
+        expiresAt: new Date(now + leaseMinutes * 60 * 1000).toISOString(),
+        host: os.hostname(),
+        pid: process.pid
+      };
 
-    await this.storage.saveLock(lock);
-    const forced = force && current.locked ? ' (forced override)' : '';
-    return {
-      acquired: true,
-      lock,
-      message: `Lock acquired by '${agent}' for ${leaseMinutes} minutes${forced} (expires at ${lock.expiresAt}).`
-    };
+      await this.storage.saveLock(lock);
+      const forced = force && current.locked ? ' (forced override)' : '';
+      return {
+        acquired: true,
+        lock,
+        message: `Lock acquired by '${agent}' for ${leaseMinutes} minutes${forced} (expires at ${lock.expiresAt}).`
+      };
+    });
   }
 
   async releaseLock(
     agent?: string,
-    force = false
+    force = false,
+    expectedLease?: SyncytiumLock
   ): Promise<{ released: boolean; lock: SyncytiumLock; message: string }> {
-    const current = await this.storage.loadLock();
-    if (!current.locked) {
-      return { released: true, lock: current, message: 'Workspace is not locked.' };
+    if (!(await this.storage.exists())) {
+      return { released: true, lock: { locked: false }, message: 'Workspace is not locked.' };
     }
+    return this.storage.withLockUpdate(async () => {
+      const current = await this.storage.loadLock();
+      if (!current.locked) {
+        return { released: true, lock: current, message: 'Workspace is not locked.' };
+      }
 
-    const isExpired = current.expiresAt ? new Date(current.expiresAt).getTime() <= Date.now() : false;
-    if (!force && !isExpired && agent && current.agent && current.agent !== agent) {
-      return {
-        released: false,
-        lock: current,
-        message: `Cannot release lock held by '${current.agent}' without --force.`
-      };
-    }
+      if (expectedLease && !isSameLease(current, expectedLease)) {
+        return { released: false, lock: current, message: 'The watcher no longer owns this lease.' };
+      }
 
-    const unlocked: SyncytiumLock = { locked: false };
-    await this.storage.saveLock(unlocked);
-    return { released: true, lock: unlocked, message: 'Workspace lock released successfully.' };
+      const isExpired = current.expiresAt ? new Date(current.expiresAt).getTime() <= Date.now() : false;
+      if (!force && !isExpired && agent && current.agent && current.agent !== agent) {
+        return {
+          released: false,
+          lock: current,
+          message: `Cannot release lock held by '${current.agent}' without --force.`
+        };
+      }
+
+      const unlocked: SyncytiumLock = { locked: false };
+      await this.storage.saveLock(unlocked);
+      return { released: true, lock: unlocked, message: 'Workspace lock released successfully.' };
+    });
   }
 
   /** Extends the lease of a lock held by `agent`. Used by `watch` to stay alive. */
-  async renewLock(agent: string, leaseMinutes = 30): Promise<{ renewed: boolean; message: string }> {
-    const current = await this.storage.loadLock();
-    if (!current.locked || current.agent !== agent) {
-      return { renewed: false, message: 'Lock is not held by this agent; nothing to renew.' };
+  async renewLock(
+    agent: string,
+    leaseMinutes = 30,
+    expectedLease?: SyncytiumLock
+  ): Promise<{ renewed: boolean; message: string }> {
+    if (!Number.isFinite(leaseMinutes) || leaseMinutes <= 0) {
+      throw new Error('Lock lease must be a positive number of minutes.');
     }
-    const now = Date.now();
-    const lock: SyncytiumLock = {
-      ...current,
-      expiresAt: new Date(now + leaseMinutes * 60 * 1000).toISOString()
-    };
-    await this.storage.saveLock(lock);
-    return { renewed: true, message: `Lock renewed until ${lock.expiresAt}.` };
+
+    if (!(await this.storage.exists())) {
+      return { renewed: false, message: 'Workspace is not locked.' };
+    }
+    return this.storage.withLockUpdate(async () => {
+      const current = await this.storage.loadLock();
+      const expired = current.expiresAt !== undefined && Date.parse(current.expiresAt) <= Date.now();
+      if (!current.locked || expired || current.agent !== agent ||
+        (expectedLease && !isSameLease(current, expectedLease))) {
+        return { renewed: false, message: 'Lock is not held by this agent; nothing to renew.' };
+      }
+      const now = Date.now();
+      const lock: SyncytiumLock = {
+        ...current,
+        expiresAt: new Date(now + leaseMinutes * 60 * 1000).toISOString()
+      };
+      await this.storage.saveLock(lock);
+      return { renewed: true, message: `Lock renewed until ${lock.expiresAt}.` };
+    });
   }
 
   async getLockStatus(): Promise<SyncytiumLock & { isExpired: boolean }> {
@@ -2618,35 +2709,64 @@ fi
   watch(options?: {
     onChange?: (result: { paths: string[]; pruned: string[] }) => void;
     onError?: (err: Error) => void;
-    /** Hold the workspace lock and renew it on every tick. */
+    onLeaseLost?: (err: Error) => void;
+    /** Renew the existing lease held by this agent. */
     agent?: string;
     lockLeaseMinutes?: number;
+    lease?: SyncytiumLock;
   }): () => Promise<void> {
     const watcher = chokidar.watch(this.storage.syncytiumDir, {
       ignoreInitial: true,
       persistent: true,
-      ignored: /(^|[/\\])(\.git|node_modules)([/\\]|$)/,
+      ignored: [
+        /(^|[/\\])(\.git|node_modules)([/\\]|$)/,
+        /[/\\]memory[/\\]lock\.json\.(lock|[^/\\]+\.tmp)([/\\]|$)/
+      ],
       awaitWriteFinish: { stabilityThreshold: 200, pollInterval: 100 }
     });
 
-    let syncTimeout: NodeJS.Timeout | null = null;
-    let inFlight = false;
+    const agent = options?.lease?.agent ?? options?.agent;
+    const expectedLease = options?.lease ?? (agent ? this.getLockStatus() : undefined);
+    let syncTimeout: NodeJS.Timeout | undefined;
+    let renewTimer: NodeJS.Timeout | undefined;
+    let inFlight: Promise<void> | undefined;
+    let renewing: Promise<void> | undefined;
     let pending = false;
+    let closing: Promise<void> | undefined;
+
+    const closeWatcher = (): Promise<void> => {
+      if (!closing) {
+        clearTimeout(syncTimeout);
+        clearInterval(renewTimer);
+        closing = watcher.close();
+      }
+      return closing;
+    };
+
+    const onFailure = (err: unknown): void => {
+      if (closing) return;
+      if (err instanceof WatchLeaseLostError) {
+        void closeWatcher();
+        (options?.onLeaseLost ?? options?.onError)?.(err);
+      } else {
+        options?.onError?.(err as Error);
+      }
+    };
+
+    void Promise.resolve(expectedLease).catch(onFailure);
 
     const runSync = async (): Promise<void> => {
-      if (inFlight) {
-        pending = true;
-        return;
-      }
-      inFlight = true;
       try {
-        const result = await this.sync();
-        options?.onChange?.({ paths: result.paths, pruned: result.pruned });
+        const lease = await expectedLease;
+        if (agent && (!lease?.locked || lease.agent !== agent)) throw new WatchLeaseLostError(agent);
+        if (closing) return;
+        const result = await this.sync(undefined, { watchLease: lease });
+        if (!closing) options?.onChange?.({ paths: result.paths, pruned: result.pruned });
       } catch (err) {
-        options?.onError?.(err as Error);
+        onFailure(err);
       } finally {
-        inFlight = false;
-        if (pending) {
+        inFlight = undefined;
+        if (pending && !closing) {
           pending = false;
           schedule();
         }
@@ -2654,30 +2774,54 @@ fi
     };
 
     const schedule = (): void => {
-      if (syncTimeout) clearTimeout(syncTimeout);
+      if (closing) return;
+      if (inFlight) {
+        pending = true;
+        return;
+      }
+      clearTimeout(syncTimeout);
       syncTimeout = setTimeout(() => {
-        syncTimeout = null;
-        void runSync();
+        syncTimeout = undefined;
+        inFlight = runSync();
       }, 150);
     };
 
-    watcher.on('all', schedule);
-    watcher.on('error', err => options?.onError?.(err as Error));
+    watcher.on('all', (_event, filePath) => {
+      if (path.relative(this.storage.lockPath, filePath) !== '') {
+        schedule();
+      } else if (agent && !closing) {
+        void Promise.all([expectedLease, this.getLockStatus()]).then(([lease, current]) => {
+          if (!lease || current.isExpired || !isSameLease(current, lease)) throw new WatchLeaseLostError(agent);
+        }).catch(onFailure);
+      }
+    });
+    watcher.on('error', onFailure);
 
-    let renewTimer: NodeJS.Timeout | null = null;
-    if (options?.agent) {
-      const lease = options.lockLeaseMinutes ?? 30;
-      // Renew at 1/3 of the lease so transient failures do not drop the lock.
+    if (agent) {
+      const duration = options?.lockLeaseMinutes ?? 30;
+      const renew = async (): Promise<void> => {
+        try {
+          const lease = await expectedLease;
+          if (!lease?.locked || lease.agent !== agent) throw new WatchLeaseLostError(agent);
+          if (closing) return;
+          const result = await this.renewLock(agent, duration, lease);
+          if (!result.renewed) throw new WatchLeaseLostError(agent);
+        } catch (err) {
+          onFailure(err);
+        } finally {
+          renewing = undefined;
+        }
+      };
+      // Renew at one third of the duration, including leases shorter than a minute.
       renewTimer = setInterval(() => {
-        void this.renewLock(options.agent!, lease).catch(() => undefined);
-      }, Math.max(30_000, (lease * 60_000) / 3));
+        if (!closing && !renewing) renewing = renew();
+      }, Math.min(2_147_483_647, Math.max(10, (duration * 60_000) / 3)));
       renewTimer.unref?.();
     }
 
     return async () => {
-      if (syncTimeout) clearTimeout(syncTimeout);
-      if (renewTimer) clearInterval(renewTimer);
-      await watcher.close();
+      await closeWatcher();
+      await Promise.all([inFlight, renewing]);
     };
   }
 }

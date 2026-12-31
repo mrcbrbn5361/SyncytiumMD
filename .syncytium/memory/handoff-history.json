@@ -1,5 +1,94 @@
 [
   {
+    "id": "HND-MYBFGO89",
+    "timestamp": "2026-12-31T10:35:09.601Z",
+    "fromAgent": "codex",
+    "toAgent": "codex",
+    "status": "ready_for_review",
+    "goal": "Review the lease and handoff PR with its Linux and macOS CI results",
+    "tasksDone": [
+      "Final team review closed the concurrent stale transaction takeover and improved watch portability. Refreshed and checked the collision demo."
+    ],
+    "nextTasks": [
+      "Review the PR and its CI results before merge. Schedule the release separately.",
+      "Start daily HN commenting today - target the 573-point Ask HN 'What's your current AI agentic setup?' (item?id=50366117) with a genuine no-links setup comment; eyeball docs/assets/collision.gif (528KB) then commit it together with the regenerated bridge files; after 7-10 days of warm-up and >=2-week-old account, post Show HN Tue-Thu 14:00-15:00 UTC"
+    ],
+    "activeFiles": [
+      "src/core/storage.ts",
+      "src/core/engine.ts",
+      "tests/syncytium.test.ts",
+      "docs/assets/collision.gif"
+    ]
+  },
+  {
+    "id": "HND-MYBF9ZYN",
+    "timestamp": "2026-12-31T10:29:58.216Z",
+    "fromAgent": "codex",
+    "toAgent": "codex",
+    "status": "ready_for_review",
+    "goal": "Review the integrated lease, handoff, adapter and package improvements",
+    "tasksDone": [
+      "Codex team implemented owner-aware strict sync and handoff, watch lease lifecycle with UUID ownership, explicit adapter validation and handoff sync recovery.",
+      "Updated English and Turkish setup docs, recorded ADR-017, refreshed the collision demo and added packed CLI/MCP smoke coverage to CI.",
+      "Windows Node 24: build, typecheck, 150 tests and packed CLI/MCP smoke passed."
+    ],
+    "nextTasks": [
+      "Review the local patch and run the GitHub Actions matrix on Linux and macOS before a release.",
+      "Start daily HN commenting today - target the 573-point Ask HN 'What's your current AI agentic setup?' (item?id=50366117) with a genuine no-links setup comment; eyeball docs/assets/collision.gif (528KB) then commit it together with the regenerated bridge files; after 7-10 days of warm-up and >=2-week-old account, post Show HN Tue-Thu 14:00-15:00 UTC"
+    ],
+    "activeFiles": [
+      "src/core/engine.ts",
+      "src/core/storage.ts",
+      "src/adapters/registry.ts",
+      "src/cli/index.ts",
+      "src/mcp/server.ts",
+      "tests/cli.test.ts",
+      "tests/syncytium.test.ts",
+      "scripts/smoke-package.mjs",
+      "docs/assets/collision.gif",
+      "docs/development-roadmap.md"
+    ]
+  },
+  {
+    "id": "HND-MYBETW5V",
+    "timestamp": "2026-12-31T10:17:26.797Z",
+    "fromAgent": "codex",
+    "toAgent": "codex",
+    "status": "ready_for_review",
+    "goal": "Review the concurrent lease acquisition fix and continue with owner-aware handoff and watch",
+    "tasksDone": [
+      "Serialized concurrent lease mutations and made lock.json writes atomic. Added a four-process CLI regression and verified stale mutex recovery on Windows."
+    ],
+    "nextTasks": [
+      "Continue with owner-aware handoff and watch behavior in docs/development-roadmap.md. Implement and review together with the user in Codex.",
+      "Start daily HN commenting today - target the 573-point Ask HN 'What's your current AI agentic setup?' (item?id=50366117) with a genuine no-links setup comment; eyeball docs/assets/collision.gif (528KB) then commit it together with the regenerated bridge files; after 7-10 days of warm-up and >=2-week-old account, post Show HN Tue-Thu 14:00-15:00 UTC"
+    ],
+    "activeFiles": [
+      "docs/development-roadmap.md",
+      "src/core/engine.ts",
+      "src/core/storage.ts",
+      "tests/syncytium.test.ts"
+    ]
+  },
+  {
+    "id": "HND-MYBEP5QB",
+    "timestamp": "2026-12-31T10:13:45.874Z",
+    "fromAgent": "opencode",
+    "toAgent": "codex",
+    "status": "ready_for_review",
+    "goal": "Review the v0.4.1 development plan and prioritize lease, handoff and OpenCode onboarding fixes",
+    "tasksDone": [
+      "Audited v0.4.1 on Windows with Node 24.22.2: 139 tests passed. Reproduced concurrent lock acquisition, watch takeover, owner handoff refusal and unknown sync target success."
+    ],
+    "nextTasks": [
+      "Development plan in docs/development-roadmap.md. Start with a two-process regression and atomic lease acquisition, then fix owner handoff and watch behavior.",
+      "Start daily HN commenting today - target the 573-point Ask HN 'What's your current AI agentic setup?' (item?id=50366117) with a genuine no-links setup comment; eyeball docs/assets/collision.gif (528KB) then commit it together with the regenerated bridge files; after 7-10 days of warm-up and >=2-week-old account, post Show HN Tue-Thu 14:00-15:00 UTC"
+    ],
+    "activeFiles": [
+      "docs/development-roadmap.md"
+    ]
+  },
+  {
     "id": "HND-MWKUAOPZ",
     "timestamp": "2026-11-17T15:20:55.458Z",
     "fromAgent": "opencode",

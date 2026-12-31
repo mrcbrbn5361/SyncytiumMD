@@ -1,6 +1,10 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createSyncytiumMcpServer, CustomAdapterSchema, SyncytiumEngine } from '../dist/index.js';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -139,4 +143,118 @@ describe('CLI stdout robustness', () => {
       await fs.rm(dir, { recursive: true, force: true });
     }
   });
+});
+
+describe('sync target validation', () => {
+  const run = promisify(execFile);
+
+  test('CLI and MCP reject mixed adapter targets before writing bridges', async () => {
+    const dir = await tmpdir();
+    const engine = new SyncytiumEngine(dir);
+    const { server } = createSyncytiumMcpServer(dir);
+    const client = new Client({ name: 'sync-target-probe', version: '1.0.0' });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    try {
+      await engine.init('Sync targets', 'generic');
+      await engine.sync(['agents']);
+      const bridge = path.join(dir, 'AGENTS.md');
+      const original = await fs.readFile(bridge, 'utf8');
+      await engine.handoff({ goal: 'Unsynced update', autoSync: false });
+
+      await assert.rejects(
+        run(process.execPath, [CLI, 'sync', '--target', 'agents', 'missing-adapter', '--json'], { cwd: dir }),
+        (error: { code: number; stdout: string }) => {
+          assert.equal(error.code, 1);
+          assert.match(JSON.parse(error.stdout).error, /Unknown adapter: "missing-adapter"/);
+          return true;
+        }
+      );
+      assert.equal(await fs.readFile(bridge, 'utf8'), original);
+
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      const result = await client.callTool({
+        name: 'syncytium_sync',
+        arguments: { targets: ['agents', 'missing-adapter'] }
+      });
+      assert.equal(result.isError, true);
+      assert.match(JSON.stringify(result.content), /missing-adapter/);
+      assert.equal(await fs.readFile(bridge, 'utf8'), original);
+    } finally {
+      await client.close();
+      await server.close();
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('explicit sync and diff targets resolve an adapter declared in config', async () => {
+    const dir = await tmpdir();
+    try {
+      const engine = new SyncytiumEngine(dir);
+      await engine.init('Configured adapter', 'generic');
+      const config = await engine.storage.loadConfig();
+      config.enabledAdapters = ['local-tool'];
+      config.customAdapters = [
+        CustomAdapterSchema.parse({ id: 'local-tool', name: 'Local tool', targetFile: 'LOCAL.md' })
+      ];
+      await engine.storage.saveConfig(config);
+
+      const result = await run(process.execPath, [CLI, 'sync', '--target', 'local-tool', '--json'], { cwd: dir });
+      assert.deepEqual(JSON.parse(result.stdout).paths, ['LOCAL.md']);
+      assert.match(await fs.readFile(path.join(dir, 'LOCAL.md'), 'utf8'), /SyncytiumMD/);
+      const diff = await run(process.execPath, [CLI, 'diff', '--target', 'local-tool', '--check', '--json'], { cwd: dir });
+      assert.equal(JSON.parse(diff.stdout).hasDrift, false);
+      const report = await new SyncytiumEngine(dir).doctor();
+      assert.equal(report.checks.find(check => check.id === 'adapters')?.status, 'ok');
+
+      await engine.sync(['local-tool']);
+      config.customAdapters = [];
+      config.enabledAdapters = ['agents'];
+      await engine.storage.saveConfig(config);
+      await assert.rejects(engine.sync(['local-tool']), /Unknown adapter: "local-tool"/);
+
+      const context = await engine.storage.loadCanonicalContext();
+      const partial = await engine.registry.generateAll(context, ['agents', 'local-tool'], { continueOnError: true });
+      assert.deepEqual(partial.files.map(file => file.relativePath), ['AGENTS.md']);
+      assert.match(partial.errors['local-tool'].message, /Unknown adapter/);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+test('handoff reports saved state and sync repairs partial bridges without another history entry', async () => {
+  const dir = await tmpdir();
+  const engine = new SyncytiumEngine(dir);
+  const writeFiles = engine.registry.writeFiles.bind(engine.registry);
+  try {
+    await engine.init('Handoff recovery', 'generic');
+    await engine.sync();
+    const historyBefore = await engine.getHandoffHistory();
+
+    engine.registry.writeFiles = async (root, files, options) => {
+      await writeFiles(root, files.slice(0, 1), options);
+      throw new Error('injected bridge write failure');
+    };
+    await assert.rejects(
+      engine.handoff({ activeAgent: 'codex', goal: 'Continue after bridge repair' }),
+      (error: Error) => {
+        assert.match(error.message, /handoff.*history.*saved/i);
+        assert.match(error.message, /syncytium sync/);
+        assert.match(error.message, /injected bridge write failure/);
+        return true;
+      }
+    );
+    assert.equal((await engine.storage.loadHandoff()).goal, 'Continue after bridge repair');
+    const historyAfter = await engine.getHandoffHistory();
+    assert.equal(historyAfter.length, historyBefore.length + 1);
+    assert.equal((await engine.diff()).hasDrift, true);
+
+    engine.registry.writeFiles = writeFiles;
+    await engine.sync();
+    assert.equal((await engine.diff()).hasDrift, false);
+    assert.deepEqual(await engine.getHandoffHistory(), historyAfter);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });

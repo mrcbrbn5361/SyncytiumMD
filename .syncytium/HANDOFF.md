@@ -1,19 +1,9 @@
 ---
-activeAgent: opencode
+activeAgent: codex
 nextAgent: Human
 status: ready_for_review
-goal: >-
-  Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show
-  HN; then launch
+goal: Review the lease and handoff PR with its Linux and macOS CI results
 completedWork:
-  - trash+restore
-  - docs
-  - v0.3.0
-  - Added src/mcp/safety.ts with annotations and per-tool rate limits
-  - >-
-    Destructive MCP tools dry-run by default; deletions archived to
-    .syncytium/memory/trash and restorable
-  - Added syncytium_list_trash and syncytium_restore (20 to 22 tools)
   - Published syncytium-md@0.3.0 to npm and verified the installed CLI
   - >-
     Fixed release workflow idempotency; release run 41336056797 skipped publish
@@ -127,7 +117,31 @@ completedWork:
     claim corrected with verified facts; PR #14698 badge removed (be31edd) AND
     the clarification reply posted (#issuecomment-6952288330) asking the owner
     to pick a resolution
+  - >-
+    Audited v0.4.1 on Windows with Node 24.22.2: 139 tests passed. Reproduced
+    concurrent lock acquisition, watch takeover, owner handoff refusal and
+    unknown sync target success.
+  - >-
+    Serialized concurrent lease mutations and made lock.json writes atomic.
+    Added a four-process CLI regression and verified stale mutex recovery on
+    Windows.
+  - >-
+    Codex team implemented owner-aware strict sync and handoff, watch lease
+    lifecycle with UUID ownership, explicit adapter validation and handoff sync
+    recovery.
+  - >-
+    Updated English and Turkish setup docs, recorded ADR-017, refreshed the
+    collision demo and added packed CLI/MCP smoke coverage to CI.
+  - >-
+    Windows Node 24: build, typecheck, 150 tests and packed CLI/MCP smoke
+    passed.
+  - >-
+    Final team review closed the concurrent stale transaction takeover and
+    improved watch portability. Refreshed and checked the collision demo.
 pendingTasks:
+  - >-
+    Review the PR and its CI results before merge. Schedule the release
+    separately.
   - >-
     Start daily HN commenting today - target the 573-point Ask HN 'What's your
     current AI agentic setup?' (item?id=50366117) with a genuine no-links setup
@@ -166,31 +180,29 @@ touchedFiles:
   - docs/release-notes/v0.3.2.md
   - scripts/record-collision-demo.mjs
   - docs/assets/collision.gif
+  - docs/development-roadmap.md
+  - src/adapters/registry.ts
+  - tests/cli.test.ts
+  - scripts/smoke-package.mjs
 contextNotes: >-
   Verified 2026-11-17: Glama's 'rated B' is a maintainer-claimed MAINTENANCE
   grade; quality=not graded and Glama states 'This server cannot be deployed',
   so a local stdio server can never get a Glama quality score. Do not re-add the
   badge to #14698 and do not treat a Glama evaluation as a dependency. #14698
   now awaits the owner's choice; nothing else to do there.
-lastUpdated: '2026-11-17T15:20:55.458Z'
+lastUpdated: '2026-12-31T10:35:09.601Z'
 ---
 # 🤝 Syncytium Handoff & Live State
 
-> **Active Agent:** `opencode`
+> **Active Agent:** `codex`
 > **Next Recommended Agent:** `Human`
 > **Status:** `READY_FOR_REVIEW`
-> **Last Updated:** `2026-11-17T15:20:55.458Z`
+> **Last Updated:** `2026-12-31T10:35:09.601Z`
 
 ## 🎯 Current Goal
-Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show HN; then launch
+Review the lease and handoff PR with its Linux and macOS CI results
 
 ## ✅ Completed in Recent Turns
-- trash+restore
-- docs
-- v0.3.0
-- Added src/mcp/safety.ts with annotations and per-tool rate limits
-- Destructive MCP tools dry-run by default; deletions archived to .syncytium/memory/trash and restorable
-- Added syncytium_list_trash and syncytium_restore (20 to 22 tools)
 - Published syncytium-md@0.3.0 to npm and verified the installed CLI
 - Fixed release workflow idempotency; release run 41336056797 skipped publish and passed
 - Fixed dependabot (ignore semver-major, group minor/patch); PR 9 green
@@ -225,8 +237,15 @@ Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show HN
 - Glama claim corrected with verified facts and PR #14698 badge removed (fork commit be31edd): the badge's 'B' is a maintainer-claimed MAINTENANCE grade, Glama reports quality=not graded and states 'This server cannot be deployed', so a local stdio server can never get a Glama quality score; docs/launch/awesome-lists.md updated to stop treating a Glama evaluation as a dependency
 - Collision demo asset shipped (scripts/record-collision-demo.mjs, npm run demo:collision, docs/assets/collision.gif); README/README.tr hero now leads with the two-agent refusal and enforceLock default-false is documented per command; ADR-016; verify 132/132, lint clean, diff --check 0
 - Collision demo asset shipped (npm run demo:collision, docs/assets/collision.gif); README/README.tr hero leads with the two-agent refusal; enforceLock default-false documented per command + ADR-016; Glama claim corrected with verified facts; PR #14698 badge removed (be31edd) AND the clarification reply posted (#issuecomment-6952288330) asking the owner to pick a resolution
+- Audited v0.4.1 on Windows with Node 24.22.2: 139 tests passed. Reproduced concurrent lock acquisition, watch takeover, owner handoff refusal and unknown sync target success.
+- Serialized concurrent lease mutations and made lock.json writes atomic. Added a four-process CLI regression and verified stale mutex recovery on Windows.
+- Codex team implemented owner-aware strict sync and handoff, watch lease lifecycle with UUID ownership, explicit adapter validation and handoff sync recovery.
+- Updated English and Turkish setup docs, recorded ADR-017, refreshed the collision demo and added packed CLI/MCP smoke coverage to CI.
+- Windows Node 24: build, typecheck, 150 tests and packed CLI/MCP smoke passed.
+- Final team review closed the concurrent stale transaction takeover and improved watch portability. Refreshed and checked the collision demo.
 
 ## 📋 Pending Tasks (Next Agent Action Items)
+- [ ] Review the PR and its CI results before merge. Schedule the release separately.
 - [ ] Start daily HN commenting today - target the 573-point Ask HN 'What's your current AI agentic setup?' (item?id=50366117) with a genuine no-links setup comment; eyeball docs/assets/collision.gif (528KB) then commit it together with the regenerated bridge files; after 7-10 days of warm-up and >=2-week-old account, post Show HN Tue-Thu 14:00-15:00 UTC
 
 ## 📂 Recently Touched Files
@@ -261,6 +280,10 @@ Phase 1: HN warm-up (7-10 days of comments) before spending the one-shot Show HN
 - `docs/release-notes/v0.3.2.md`
 - `scripts/record-collision-demo.mjs`
 - `docs/assets/collision.gif`
+- `docs/development-roadmap.md`
+- `src/adapters/registry.ts`
+- `tests/cli.test.ts`
+- `scripts/smoke-package.mjs`
 
 ## 🧠 Context & Handoff Notes for Next Agent
 Verified 2026-11-17: Glama's 'rated B' is a maintainer-claimed MAINTENANCE grade; quality=not graded and Glama states 'This server cannot be deployed', so a local stdio server can never get a Glama quality score. Do not re-add the badge to #14698 and do not treat a Glama evaluation as a dependency. #14698 now awaits the owner's choice; nothing else to do there.

@@ -34,6 +34,8 @@ Thumbs.db
 # The multi-agent lease is machine-local transient state. Committing it leaks
 # the holding agent's name/goal and makes `lock status` confusing across clones.
 .syncytium/memory/lock.json
+.syncytium/memory/lock.json.lock/
+.syncytium/memory/lock.json.*.tmp
 
 # Local tooling and generated output (machine-specific; not portable)
 .mcp.json

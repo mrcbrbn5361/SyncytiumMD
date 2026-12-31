@@ -1,5 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import matter from 'gray-matter';
 import type {
   CanonicalContext,
@@ -724,19 +726,73 @@ ${handoff.contextNotes || 'No specific notes provided.'}
   }
 
   async loadLock(): Promise<SyncytiumLock> {
+    let data: string;
     try {
-      const data = await fs.readFile(this.lockPath, 'utf-8');
-      const parsed = SyncytiumLockSchema.safeParse(JSON.parse(data));
-      if (parsed.success) return parsed.data;
-      return JSON.parse(data) as SyncytiumLock;
-    } catch {
-      return { locked: false };
+      data = await fs.readFile(this.lockPath, 'utf-8');
+    } catch (cause) {
+      if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return { locked: false };
+      throw new Error('Cannot read .syncytium/memory/lock.json. Check the file permissions before retrying.', { cause });
+    }
+
+    try {
+      const lock = SyncytiumLockSchema.parse(JSON.parse(data));
+      if (lock.locked && (!lock.agent?.trim() || !lock.expiresAt || !Number.isFinite(Date.parse(lock.expiresAt)))) {
+        throw new Error('A held lease requires an agent name and valid expiry.');
+      }
+      return lock;
+    } catch (cause) {
+      throw new Error(
+        'Invalid .syncytium/memory/lock.json. Back up and repair the lease file before retrying.',
+        { cause }
+      );
+    }
+  }
+
+  /** Serializes lease updates across the CLI, MCP server and library processes. */
+  async withLockUpdate<T>(update: () => Promise<T>): Promise<T> {
+    await fs.mkdir(this.memoryDir, { recursive: true });
+    const guard = `${this.lockPath}.lock`;
+    const deadline = performance.now() + 3_000;
+    // Only the process that successfully creates the directory owns it.
+    // An old timestamp cannot distinguish a crashed writer from a paused one.
+    while (true) {
+      try {
+        await fs.mkdir(guard);
+        break;
+      } catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code !== 'EEXIST') throw cause;
+        if (performance.now() >= deadline) {
+          throw new Error(
+            'Workspace lease update is busy. Retry after other Syncytium operations finish. ' +
+            'If the directory was left behind after a crash, stop all Syncytium processes ' +
+            'for this workspace before removing .syncytium/memory/lock.json.lock.',
+            { cause }
+          );
+        }
+        await delay(50);
+      }
+    }
+
+    try {
+      return await update();
+    } finally {
+      await fs.rmdir(guard);
     }
   }
 
   async saveLock(lock: SyncytiumLock): Promise<void> {
     await fs.mkdir(this.memoryDir, { recursive: true });
-    await fs.writeFile(this.lockPath, JSON.stringify(lock, null, 2) + '\n', 'utf-8');
+    const temporaryPath = `${this.lockPath}.${randomUUID()}.tmp`;
+    try {
+      await fs.writeFile(temporaryPath, JSON.stringify(lock, null, 2) + '\n', {
+        encoding: 'utf-8',
+        flag: 'wx'
+      });
+      // Readers should see the previous or complete new lease during an update.
+      await fs.rename(temporaryPath, this.lockPath);
+    } finally {
+      await fs.rm(temporaryPath, { force: true });
+    }
   }
 }
 
